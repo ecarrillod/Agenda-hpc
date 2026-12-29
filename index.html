@@ -1,0 +1,3548 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agenda de Control de Ingreso de Camiones a Obra — Sacyr</title>
+  <meta name="description" content="Sistema operativo de agendamiento y control de ingreso de camiones, portones y medios auxiliares en obra. Compatible con Firebase Firestore y Google Sites." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif']
+          },
+          colors: {
+            sacyr: {
+              950: '#071A33',
+              900: '#0B2545',
+              800: '#0E325C',
+              700: '#134074',
+              600: '#1B5699',
+              100: '#E6F0FA',
+              50: '#F3F7FC'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <!-- EmailJS SDK opcional vía CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js" defer></script>
+  <style>
+    :root {
+      color-scheme: light;
+    }
+    html, body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #F4F7FA;
+      color: #0F172A;
+      -webkit-font-smoothing: antialiased;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .header-sacyr {
+      background: linear-gradient(135deg, #0B2545 0%, #0E325C 55%, #134074 100%);
+    }
+    .scrollbar-thin::-webkit-scrollbar {
+      height: 7px;
+      width: 7px;
+    }
+    .scrollbar-thin::-webkit-scrollbar-track {
+      background: #EEF2F7;
+      border-radius: 9999px;
+    }
+    .scrollbar-thin::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-toast {
+      animation: toastIn 0.2s ease-out forwards;
+    }
+    .sticky-col {
+      position: sticky;
+      left: 0;
+      z-index: 10;
+    }
+    .sticky-corner {
+      position: sticky;
+      left: 0;
+      top: 0;
+      z-index: 20;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#F4F7FA] text-slate-900">
+
+  <!-- =========================================================
+       CABECERA CORPORATIVA SACYR
+  ========================================================== -->
+  <header class="header-sacyr text-white shadow-md sticky top-0 z-30 border-b border-white/10">
+    <div class="max-w-[1440px] mx-auto px-3 sm:px-5 py-3">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <!-- Identidad + Badges -->
+        <div class="flex flex-col gap-2 min-w-0">
+          <div class="flex items-center gap-3">
+            <div class="shrink-0 w-10 h-10 rounded-lg bg-white/10 border border-white/20 flex items-center justify-center shadow-inner" aria-hidden="true">
+              <svg class="w-6 h-6 text-sky-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10 17h4V5H2v12h3" />
+                <path d="M14 9h4l4 4v4h-3" />
+                <circle cx="7.5" cy="17.5" r="2.5" />
+                <circle cx="17.5" cy="17.5" r="2.5" />
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-sky-300">Sacyr Ingeniería e Infraestructuras</span>
+              </div>
+              <h1 class="text-base sm:text-lg lg:text-xl font-bold tracking-tight text-white leading-tight truncate">
+                Agenda de Control de Ingreso de Camiones a Obra
+              </h1>
+            </div>
+          </div>
+
+          <!-- Badges de estado -->
+          <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <!-- Badge Regla de Portón (clicable solo en Modo Admin) -->
+            <button
+              type="button"
+              id="badge-porton"
+              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors bg-sky-500/20 text-sky-100 border-sky-300/30 cursor-default"
+              title="Regla de portón (solo modificable por Administrador Sacyr)"
+            >
+              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <path d="M9 4v16" />
+                <path d="M15 4v16" />
+              </svg>
+              <span id="badge-porton-texto">Portón compartible</span>
+            </button>
+
+            <!-- Badge Anticipación 24h -->
+            <span
+              id="badge-anticipacion"
+              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-400/20 text-amber-100 border border-amber-300/35"
+            >
+              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" />
+              </svg>
+              <span>Anticipación mín. 24h</span>
+            </span>
+
+            <!-- Badge Persistencia -->
+            <span
+              id="badge-persistencia"
+              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-white/10 text-slate-100 border border-white/20"
+            >
+              <span id="badge-persistencia-dot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+              <span id="badge-persistencia-texto">Conectando...</span>
+            </span>
+
+            <!-- Badge Modo de Acceso -->
+            <span
+              id="badge-modo-acceso"
+              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-200/15 text-sky-100 border border-sky-200/30"
+            >
+              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              </svg>
+              <span id="badge-modo-acceso-texto">Solo lectura y alta</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Botones de acción -->
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            id="btn-agregar-camion"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold bg-sky-500 hover:bg-sky-400 active:bg-sky-600 text-white shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-sky-300"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            <span>+ Agregar Camión</span>
+          </button>
+
+          <!-- Solo Admin: Config -->
+          <button
+            type="button"
+            id="btn-config"
+            class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white/10 hover:bg-white/20 text-white border border-white/20 transition-colors"
+            title="Configuración operativa"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+            <span>Config</span>
+          </button>
+
+          <!-- Solo Admin: Exportar CSV -->
+          <button
+            type="button"
+            id="btn-exportar-csv"
+            class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-100 border border-emerald-300/30 transition-colors"
+            title="Descargar planilla CSV (Excel UTF-8)"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span>Exportar CSV</span>
+          </button>
+
+          <!-- Acceso Admin / Salir Admin -->
+          <button
+            type="button"
+            id="btn-acceso-admin"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white/10 hover:bg-white/20 text-slate-100 border border-white/20 transition-colors"
+          >
+            <svg id="icono-admin-lock" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+            <span id="btn-acceso-admin-texto">Acceso Admin</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Aviso de modo local (visible cuando no está conectado Firebase Firestore) -->
+  <div id="banner-modo-local" class="hidden bg-amber-50 border-b border-amber-200 text-amber-900">
+    <div class="max-w-[1440px] mx-auto px-3 sm:px-5 py-2 flex items-start sm:items-center gap-2 text-xs sm:text-sm">
+      <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5 sm:mt-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+        <line x1="12" y1="9" x2="12" y2="13" />
+        <line x1="12" y1="17" x2="12.01" y2="17" />
+      </svg>
+      <span>
+        <strong>Modo de respaldo local (IndexedDB):</strong> Los datos se guardan solo en este navegador y <strong>no se comparten</strong> con otros usuarios ni equipos hasta configurar Firebase Firestore en producción.
+      </span>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       CONTENIDO PRINCIPAL
+  ========================================================== -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-5 py-4 space-y-4">
+
+    <!-- TARJETAS KPI DEL DÍA SELECCIONADO -->
+    <section aria-label="Indicadores del día" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-white rounded-xl border border-slate-200/90 shadow-sm p-3.5 sm:p-4 flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total del Día</p>
+          <p id="kpi-total" class="text-2xl sm:text-3xl font-extrabold text-sacyr-900 tabular-nums mt-0.5">0</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">Activos (excl. cancelados)</p>
+        </div>
+        <div class="w-10 h-10 rounded-lg bg-sacyr-50 text-sacyr-700 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+          </svg>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200/90 shadow-sm p-3.5 sm:p-4 flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-sky-700">Agendados</p>
+          <p id="kpi-agendados" class="text-2xl sm:text-3xl font-extrabold text-sky-600 tabular-nums mt-0.5">0</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">Pendientes de ingreso</p>
+        </div>
+        <div class="w-10 h-10 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9" />
+            <polyline points="12 7 12 12 15 15" />
+          </svg>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200/90 shadow-sm p-3.5 sm:p-4 flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-amber-700">En Obra</p>
+          <p id="kpi-en-obra" class="text-2xl sm:text-3xl font-extrabold text-amber-600 tabular-nums mt-0.5">0</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">Descarga / operación activa</p>
+        </div>
+        <div class="w-10 h-10 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 17h4V5H2v12h3" />
+            <path d="M14 9h4l4 4v4h-3" />
+            <circle cx="7.5" cy="17.5" r="2.5" />
+            <circle cx="17.5" cy="17.5" r="2.5" />
+          </svg>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200/90 shadow-sm p-3.5 sm:p-4 flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-emerald-700">Completados</p>
+          <p id="kpi-completados" class="text-2xl sm:text-3xl font-extrabold text-emerald-600 tabular-nums mt-0.5">0</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">Despachos finalizados</p>
+        </div>
+        <div class="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+            <polyline points="22 4 12 14.01 9 11.01" />
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- BARRA DE FECHAS Y ACCESO RÁPIDO -->
+    <section class="bg-white rounded-xl border border-slate-200/90 shadow-sm p-3 sm:p-4 space-y-3">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+            <button
+              type="button"
+              id="btn-dia-anterior"
+              class="px-2.5 py-1.5 rounded-md text-slate-700 hover:bg-white hover:shadow-xs transition-all text-sm font-medium inline-flex items-center gap-1"
+              title="Día anterior"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+              <span class="hidden sm:inline">Anterior</span>
+            </button>
+            <button
+              type="button"
+              id="btn-hoy"
+              class="px-3 py-1.5 rounded-md text-sacyr-800 hover:bg-white hover:shadow-xs transition-all text-sm font-semibold"
+            >
+              Hoy
+            </button>
+            <button
+              type="button"
+              id="btn-dia-siguiente"
+              class="px-2.5 py-1.5 rounded-md text-slate-700 hover:bg-white hover:shadow-xs transition-all text-sm font-medium inline-flex items-center gap-1"
+              title="Día siguiente"
+            >
+              <span class="hidden sm:inline">Siguiente</span>
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
+            </button>
+          </div>
+
+          <input
+            type="date"
+            id="fecha-selector"
+            aria-label="Seleccionar fecha"
+            class="px-3 py-1.5 rounded-lg border border-slate-300 text-sm font-medium text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-sacyr-600 focus:border-sacyr-600 tabular-nums"
+          />
+
+          <span id="fecha-legible" class="text-sm sm:text-base font-bold text-sacyr-900 capitalize ml-1"></span>
+        </div>
+
+        <!-- Pestañas de Vistas -->
+        <nav class="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200/80 self-start md:self-auto" role="tablist" aria-label="Vistas de agenda">
+          <button
+            type="button"
+            id="tab-agenda"
+            role="tab"
+            aria-selected="true"
+            class="px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold transition-all bg-white text-sacyr-900 shadow-xs"
+          >
+            Agenda por Portones
+          </button>
+          <button
+            type="button"
+            id="tab-equipos"
+            role="tab"
+            aria-selected="false"
+            class="px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900"
+          >
+            Disponibilidad de Equipos
+          </button>
+          <button
+            type="button"
+            id="tab-lista"
+            role="tab"
+            aria-selected="false"
+            class="px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900"
+          >
+            Lista de Registros
+          </button>
+        </nav>
+      </div>
+
+      <!-- Barra de fechas con registros -->
+      <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
+        <span class="text-xs font-semibold text-slate-500 shrink-0">Fechas con reservas:</span>
+        <div id="barra-fechas-reservas" class="flex items-center gap-1.5 overflow-x-auto scrollbar-thin pb-1"></div>
+      </div>
+    </section>
+
+    <!-- =======================================================
+         VISTA 1: AGENDA POR PORTONES
+    ======================================================== -->
+    <section id="vista-agenda" class="bg-white rounded-xl border border-slate-200/90 shadow-sm overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm sm:text-base font-bold text-sacyr-900">Agenda por Portones (07:00 – 19:00)</h2>
+          <p id="subtitulo-vista-agenda" class="text-xs text-slate-500">
+            Haz clic en un bloque disponible para agendar, o sobre una reserva existente para ver detalles.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 text-[11px] font-medium text-slate-600">
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>Agendado</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>En Obra</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Completado</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-300"></span>Bloqueado (&lt;24h)</span>
+        </div>
+      </div>
+      <div class="overflow-x-auto scrollbar-thin">
+        <table id="tabla-agenda-portones" class="w-full border-collapse min-w-[760px]">
+          <thead id="thead-agenda-portones"></thead>
+          <tbody id="tbody-agenda-portones" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- =======================================================
+         VISTA 2: DISPONIBILIDAD DE EQUIPOS
+    ======================================================== -->
+    <section id="vista-equipos" class="hidden bg-white rounded-xl border border-slate-200/90 shadow-sm overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm sm:text-base font-bold text-sacyr-900">Disponibilidad de Medios Auxiliares (07:00 – 19:00)</h2>
+          <p class="text-xs text-slate-500">
+            Cada medio auxiliar (excepto «Sin medio auxiliar») solo puede operar en un portón a la vez por bloque horario.
+          </p>
+        </div>
+      </div>
+      <div class="overflow-x-auto scrollbar-thin">
+        <table id="tabla-equipos" class="w-full border-collapse min-w-[760px]">
+          <thead id="thead-equipos"></thead>
+          <tbody id="tbody-equipos" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- =======================================================
+         VISTA 3: LISTA DE REGISTROS
+    ======================================================== -->
+    <section id="vista-lista" class="hidden bg-white rounded-xl border border-slate-200/90 shadow-sm overflow-hidden">
+      <div class="p-4 border-b border-slate-200 bg-slate-50/70 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-sacyr-900">Lista de Registros</h2>
+            <p id="subtitulo-vista-lista" class="text-xs text-slate-500">
+              Consulta de reservas registradas.
+            </p>
+          </div>
+          <span id="contador-lista" class="text-xs font-semibold text-sacyr-800 bg-sacyr-100 px-2.5 py-1 rounded-full self-start sm:self-auto tabular-nums">
+            0 registros
+          </span>
+        </div>
+
+        <!-- Filtros combinables -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+          <div class="lg:col-span-2 relative">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              type="search"
+              id="filtro-busqueda"
+              placeholder="Buscar código, subcontrato, contacto Sacyr, material..."
+              class="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sacyr-600"
+            />
+          </div>
+
+          <select id="filtro-estado" aria-label="Filtrar por estado" class="px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sacyr-600">
+            <option value="">Todos los estados</option>
+            <option value="Agendado">Agendado</option>
+            <option value="En Obra">En Obra</option>
+            <option value="Completado">Completado</option>
+            <option value="Cancelado">Cancelado</option>
+          </select>
+
+          <select id="filtro-porton" aria-label="Filtrar por portón" class="px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sacyr-600">
+            <option value="">Todos los portones</option>
+          </select>
+
+          <select id="filtro-equipo" aria-label="Filtrar por medio auxiliar" class="px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sacyr-600">
+            <option value="">Todos los equipos</option>
+          </select>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <label class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-700 cursor-pointer select-none">
+            <input type="checkbox" id="filtro-todas-fechas" class="w-4 h-4 rounded border-slate-300 text-sacyr-700 focus:ring-sacyr-600" />
+            <span>Mostrar todas las fechas (en vez de solo el día seleccionado)</span>
+          </label>
+          <button
+            type="button"
+            id="btn-limpiar-filtros"
+            class="text-xs font-semibold text-sacyr-700 hover:text-sacyr-900 underline underline-offset-2"
+          >
+            Limpiar filtros
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto scrollbar-thin">
+        <table id="tabla-lista-registros" class="w-full text-left border-collapse min-w-[820px]">
+          <thead id="thead-lista-registros" class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600"></thead>
+          <tbody id="tbody-lista-registros" class="divide-y divide-slate-200 text-sm"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="max-w-[1440px] w-full mx-auto px-3 sm:px-5 py-4 text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-2 border-t border-slate-200/70 mt-4">
+    <span>Agenda de Control de Ingreso de Camiones a Obra · Estándar Operativo Sacyr (es-CL)</span>
+    <span id="footer-modo-info">Modo Público: consulta de disponibilidad y creación de reservas.</span>
+  </footer>
+
+  <!-- =========================================================
+       MODAL A: RESERVA (#modal-reserva / #form-reserva)
+       (Todos los modales son hermanos independientes en <body>)
+  ========================================================== -->
+  <div id="modal-reserva" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-[2px] flex items-center justify-center p-2 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="modal-reserva-titulo">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="header-sacyr text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+        <div>
+          <h2 id="modal-reserva-titulo" class="text-base sm:text-lg font-bold">Nueva Reserva de Ingreso</h2>
+          <p id="modal-reserva-subtitulo" class="text-xs text-sky-200">Completa los datos obligatorios (*) para agendar el camión.</p>
+        </div>
+        <button type="button" id="btn-cerrar-modal-reserva" class="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors" aria-label="Cerrar modal">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="form-reserva" class="flex-1 overflow-y-auto scrollbar-thin p-4 sm:p-5 space-y-4" novalidate>
+        <input type="hidden" id="res-id" value="" />
+
+        <!-- Banner dinámico de validación -->
+        <div id="reserva-banner-validacion" class="hidden rounded-xl p-3 text-xs sm:text-sm border"></div>
+
+        <!-- Fila 1: Fecha | Bloque Horario (1 hora) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="res-fecha" class="block text-xs font-semibold text-slate-700 mb-1">Fecha *</label>
+            <input type="date" id="res-fecha" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sacyr-600 tabular-nums" />
+          </div>
+          <div>
+            <label for="res-hora" class="block text-xs font-semibold text-slate-700 mb-1">Bloque Horario (1 hora) *</label>
+            <select id="res-hora" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sacyr-600 tabular-nums"></select>
+          </div>
+        </div>
+
+        <!-- Fila 2: Portón / Entrada | Medio Auxiliar -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="res-porton" class="block text-xs font-semibold text-slate-700 mb-1">Portón / Entrada *</label>
+            <select id="res-porton" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sacyr-600"></select>
+          </div>
+          <div>
+            <label for="res-equipo" class="block text-xs font-semibold text-slate-700 mb-1">Medio Auxiliar *</label>
+            <select id="res-equipo" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sacyr-600"></select>
+          </div>
+        </div>
+
+        <!-- Fila 3: Subcontrato * | Nombre Responsable de la Empresa * | Número de Contacto * -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          <div>
+            <label for="res-subcontrato" class="block text-xs font-semibold text-slate-700 mb-1">Subcontrato *</label>
+            <input type="text" id="res-subcontrato" required maxlength="120" placeholder="Ej. Estructuras Metálicas Andinas" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sacyr-600" />
+          </div>
+          <div>
+            <label for="res-responsable-sub" class="block text-xs font-semibold text-slate-700 mb-1">Nombre Responsable de la Empresa *</label>
+            <input type="text" id="res-responsable-sub" required maxlength="100" placeholder="Ej. Roberto Gómez" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sacyr-600" />
+          </div>
+          <div>
+            <label for="res-telefono-sub" class="block text-xs font-semibold text-slate-700 mb-1">Número de Contacto *</label>
+            <input type="tel" id="res-telefono-sub" required maxlength="40" placeholder="Ej. +56 9 8451 2230" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sacyr-600" />
+          </div>
+        </div>
+
+        <!-- Fila 4: Contacto Responsable de Sacyr * | Correo electrónico para confirmación * -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="res-contacto" class="block text-xs font-semibold text-slate-700 mb-1">Contacto Responsable de Sacyr *</label>
+            <input type="text" id="res-contacto" required maxlength="100" placeholder="Ej. Carlos Mendoza" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sacyr-600" />
+          </div>
+          <div>
+            <label for="res-email" class="block text-xs font-semibold text-slate-700 mb-1">Correo electrónico para confirmación *</label>
+            <input type="email" id="res-email" required maxlength="140" placeholder="logistica@empresa.cl" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sacyr-600" />
+          </div>
+        </div>
+
+        <!-- Fila 5: Patente (Opcional) | Estado -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="res-patente" class="block text-xs font-semibold text-slate-700 mb-1">Patente (Opcional)</label>
+            <input type="text" id="res-patente" maxlength="20" placeholder="Ej. GHJK-45" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-sacyr-600" />
+          </div>
+          <div>
+            <label for="res-estado" class="block text-xs font-semibold text-slate-700 mb-1">Estado</label>
+            <select id="res-estado" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sacyr-600 disabled:bg-slate-100 disabled:text-slate-600">
+              <option value="Agendado">Agendado</option>
+              <option value="En Obra">En Obra</option>
+              <option value="Completado">Completado</option>
+              <option value="Cancelado">Cancelado</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Fila 6: Material (campo independiente) -->
+        <div>
+          <label for="res-material" class="block text-xs font-semibold text-slate-700 mb-1">Material</label>
+          <input type="text" id="res-material" maxlength="160" placeholder="Ej. Vigas metálicas, pallets de enfierradura, moldajes..." class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sacyr-600" />
+        </div>
+
+        <!-- Fila 7: Observaciones (campo independiente) -->
+        <div>
+          <label for="res-obs" class="block text-xs font-semibold text-slate-700 mb-1">Observaciones</label>
+          <textarea id="res-obs" rows="3" maxlength="500" placeholder="Indicaciones de descarga, sector de obra, peso aproximado, etc." class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sacyr-600"></textarea>
+        </div>
+
+        <!-- Pie de acciones -->
+        <div class="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <button
+              type="button"
+              id="btn-eliminar-desde-modal"
+              class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="3 6 5 6 21 6" />
+                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                <path d="M10 11v6M14 11v6" />
+              </svg>
+              <span>Eliminar</span>
+            </button>
+          </div>
+          <div class="flex items-center gap-2 ml-auto">
+            <button
+              type="button"
+              id="btn-cancelar-reserva"
+              class="px-4 py-2 rounded-lg text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              id="btn-guardar-reserva"
+              class="px-5 py-2 rounded-lg text-sm font-semibold text-white bg-sacyr-800 hover:bg-sacyr-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+            >
+              Guardar Reserva
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL B: COMPROBANTE DE CONFIRMACIÓN (#modal-comprobante)
+  ========================================================== -->
+  <div id="modal-comprobante" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-[2px] flex items-center justify-center p-2 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="modal-comprobante-titulo">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="bg-emerald-700 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5">
+          <svg class="w-6 h-6 text-emerald-200 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+            <polyline points="22 4 12 14.01 9 11.01" />
+          </svg>
+          <div>
+            <h2 id="modal-comprobante-titulo" class="text-base sm:text-lg font-bold">Comprobante de Reserva</h2>
+            <p class="text-xs text-emerald-100">Guarda o envía este respaldo para el ingreso a obra.</p>
+          </div>
+        </div>
+        <button type="button" id="btn-cerrar-comprobante" class="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10" aria-label="Cerrar comprobante">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto scrollbar-thin p-4 sm:p-5 space-y-4">
+        <div class="bg-sacyr-50 border border-sacyr-100 rounded-xl p-3.5 flex items-center justify-between">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-sacyr-700">Código Único de Ingreso</p>
+            <p id="comp-codigo" class="text-xl sm:text-2xl font-extrabold text-sacyr-900 tabular-nums tracking-tight"></p>
+          </div>
+          <span id="comp-estado-badge" class="px-3 py-1 rounded-full text-xs font-bold"></span>
+        </div>
+
+        <div id="comp-resumen" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm"></div>
+
+        <!-- Estado de envío EmailJS / Respaldo -->
+        <div id="comp-email-status" class="rounded-xl p-3 text-xs sm:text-sm border"></div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-200">
+          <button
+            type="button"
+            id="btn-comprobante-copiar"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold text-sacyr-800 bg-sacyr-50 hover:bg-sacyr-100 border border-sacyr-200 transition-colors"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+            </svg>
+            <span>Copiar comprobante</span>
+          </button>
+
+          <a
+            id="btn-comprobante-mailto"
+            href="#"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold text-white bg-sacyr-800 hover:bg-sacyr-700 transition-colors"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+              <polyline points="22,6 12,13 2,6" />
+            </svg>
+            <span>Enviar por mi cliente de correo</span>
+          </a>
+
+          <button
+            type="button"
+            id="btn-cerrar-comprobante-pie"
+            class="px-4 py-2 rounded-lg text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors"
+          >
+            Cerrar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL C: DETALLE SOLO LECTURA (#modal-detalle-lectura)
+  ========================================================== -->
+  <div id="modal-detalle-lectura" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-[2px] flex items-center justify-center p-2 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="modal-detalle-titulo">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="header-sacyr text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+        <div>
+          <h2 id="modal-detalle-titulo" class="text-base sm:text-lg font-bold">Detalle de Reserva</h2>
+          <p class="text-xs text-sky-200">Consulta operativa en modo solo lectura.</p>
+        </div>
+        <button type="button" id="btn-cerrar-detalle-x" class="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10" aria-label="Cerrar detalle">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <div class="flex-1 overflow-y-auto scrollbar-thin p-4 sm:p-5 space-y-4">
+        <div id="detalle-lectura-contenido" class="space-y-3 text-sm"></div>
+        <div class="rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-xs text-slate-600">
+          Por privacidad, los datos de contacto personal de terceros están ocultos en el acceso público. Para modificaciones contacta al administrador de obra Sacyr.
+        </div>
+        <div class="flex justify-end pt-2 border-t border-slate-200">
+          <button type="button" id="btn-cerrar-detalle" class="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-sacyr-800 hover:bg-sacyr-700 transition-colors">
+            Cerrar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL D: ACCESO ADMINISTRADOR (#modal-admin-login)
+  ========================================================== -->
+  <div id="modal-admin-login" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-[2px] flex items-center justify-center p-2 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="modal-admin-titulo">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="header-sacyr text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+        <div>
+          <h2 id="modal-admin-titulo" class="text-base sm:text-lg font-bold">Acceso Administrador Sacyr</h2>
+          <p class="text-xs text-sky-200">Autenticación segura con Firebase Authentication.</p>
+        </div>
+        <button type="button" id="btn-cerrar-admin-login" class="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10" aria-label="Cerrar login administrador">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto scrollbar-thin p-5 space-y-4">
+        <div id="admin-login-error" class="hidden rounded-lg bg-rose-50 border border-rose-200 text-rose-800 p-3 text-xs sm:text-sm"></div>
+
+        <form id="form-admin-login" class="space-y-3.5" novalidate>
+          <div>
+            <label for="admin-email" class="block text-xs font-semibold text-slate-700 mb-1">Correo electrónico Sacyr</label>
+            <input type="email" id="admin-email" required autocomplete="username" placeholder="admin@sacyr.com" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sacyr-600" />
+          </div>
+          <div>
+            <label for="admin-password" class="block text-xs font-semibold text-slate-700 mb-1">Contraseña</label>
+            <input type="password" id="admin-password" required autocomplete="current-password" placeholder="••••••••" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sacyr-600" />
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-2">
+            <button type="button" id="btn-cancelar-admin-login" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200">
+              Cancelar
+            </button>
+            <button type="submit" id="btn-submit-admin-login" class="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-sacyr-800 hover:bg-sacyr-700 disabled:opacity-50">
+              Iniciar sesión
+            </button>
+          </div>
+        </form>
+
+        <!-- Bloque visible EXCLUSIVAMENTE en modo de pruebas locales (sin Firebase configurado) -->
+        <div id="bloque-admin-local-preview" class="hidden pt-3 border-t border-slate-200 space-y-2.5">
+          <div class="rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
+            <strong>Firebase no está configurado aún:</strong> Estás ejecutando el archivo en respaldo local (IndexedDB). En producción (Google Sites + Firebase), este acceso local desaparece y solo se autentica mediante Firebase Auth + lista blanca <code>admins/{uid}</code>.
+          </div>
+          <button
+            type="button"
+            id="btn-activar-admin-local"
+            class="w-full px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-300 transition-colors"
+          >
+            Activar Modo Admin de Pruebas Locales (solo este navegador)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL E: CONFIGURACIÓN (#modal-config) — SOLO MODO ADMIN
+  ========================================================== -->
+  <div id="modal-config" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-[2px] flex items-center justify-center p-2 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="modal-config-titulo">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="header-sacyr text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+        <div>
+          <h2 id="modal-config-titulo" class="text-base sm:text-lg font-bold">Configuración Operativa (Admin Sacyr)</h2>
+          <p class="text-xs text-sky-200">Reglas de portones, anticipación, recursos disponibles y correo automático.</p>
+        </div>
+        <button type="button" id="btn-cerrar-config" class="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10" aria-label="Cerrar configuración">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="form-config" class="flex-1 overflow-y-auto scrollbar-thin p-4 sm:p-5 space-y-4" novalidate>
+        <div class="space-y-2.5 bg-slate-50 rounded-xl p-3.5 border border-slate-200">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">Reglas Operativas</h3>
+          <label class="flex items-start gap-2.5 text-sm text-slate-800 cursor-pointer">
+            <input type="checkbox" id="cfg-porton-estricto" class="mt-0.5 w-4 h-4 rounded border-slate-300 text-sacyr-700 focus:ring-sacyr-600" />
+            <span>
+              <strong>Bloqueo estricto de portón</strong>
+              <span class="block text-xs text-slate-500">Impide compartir un mismo portón en la misma hora aunque utilicen distinto medio auxiliar.</span>
+            </span>
+          </label>
+          <label class="flex items-start gap-2.5 text-sm text-slate-800 cursor-pointer">
+            <input type="checkbox" id="cfg-anticipacion-24h" class="mt-0.5 w-4 h-4 rounded border-slate-300 text-sacyr-700 focus:ring-sacyr-600" />
+            <span>
+              <strong>Exigir mínimo 24 horas de anticipación</strong>
+              <span class="block text-xs text-slate-500">Bloquea nuevas reservas y reprogramaciones con menos de 24 horas de anticipación.</span>
+            </span>
+          </label>
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <label for="cfg-portones" class="block text-xs font-semibold text-slate-700 mb-1">Portones / Entradas (separados por coma, mínimo 1)</label>
+            <input type="text" id="cfg-portones" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sacyr-600" />
+          </div>
+          <div>
+            <label for="cfg-equipos" class="block text-xs font-semibold text-slate-700 mb-1">Medios Auxiliares / Equipos (separados por coma, mínimo 1)</label>
+            <input type="text" id="cfg-equipos" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sacyr-600" />
+            <p class="text-[11px] text-slate-500 mt-1">Nota: «Sin medio auxiliar» permite concurrencia simultánea de camiones.</p>
+          </div>
+        </div>
+
+        <!-- Bloque EmailJS -->
+        <div class="space-y-3 bg-slate-50 rounded-xl p-3.5 border border-slate-200">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">Confirmación Automática vía EmailJS (Opcional)</h3>
+            <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+              <input type="checkbox" id="cfg-emailjs-activo" class="w-4 h-4 rounded border-slate-300 text-sacyr-700 focus:ring-sacyr-600" />
+              <span>Activar EmailJS</span>
+            </label>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label for="cfg-emailjs-public" class="block text-[11px] font-semibold text-slate-600 mb-1">Public Key</label>
+              <input type="text" id="cfg-emailjs-public" placeholder="Ej. user_abc123" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-sacyr-600" />
+            </div>
+            <div>
+              <label for="cfg-emailjs-service" class="block text-[11px] font-semibold text-slate-600 mb-1">Service ID</label>
+              <input type="text" id="cfg-emailjs-service" placeholder="Ej. service_xyz" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-sacyr-600" />
+            </div>
+            <div>
+              <label for="cfg-emailjs-template" class="block text-[11px] font-semibold text-slate-600 mb-1">Template ID</label>
+              <input type="text" id="cfg-emailjs-template" placeholder="Ej. template_obra" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-sacyr-600" />
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            id="btn-restaurar-demo"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition-colors"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="1 4 1 10 7 10" />
+              <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+            </svg>
+            <span>Restaurar datos de demostración</span>
+          </button>
+
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" id="btn-cancelar-config" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200">
+              Cancelar
+            </button>
+            <button type="submit" id="btn-guardar-config" class="px-5 py-2 rounded-lg text-sm font-semibold text-white bg-sacyr-800 hover:bg-sacyr-700 disabled:opacity-50">
+              Guardar Configuración
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL F: CONFIRMACIÓN DE ELIMINACIÓN (#modal-confirmar)
+  ========================================================== -->
+  <div id="modal-confirmar" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-[2px] flex items-center justify-center p-3" role="dialog" aria-modal="true" aria-labelledby="modal-confirmar-titulo">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="p-5 space-y-3">
+        <div class="flex items-start gap-3">
+          <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+              <line x1="12" y1="9" x2="12" y2="13" />
+              <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+          </div>
+          <div>
+            <h2 id="modal-confirmar-titulo" class="text-base font-bold text-slate-900">Confirmar eliminación</h2>
+            <p id="modal-confirmar-mensaje" class="text-sm text-slate-600 mt-1">
+              ¿Estás seguro de que deseas eliminar este registro? Esta acción no se puede deshacer.
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" id="btn-cancelar-confirmar" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200">
+            Cancelar
+          </button>
+          <button type="button" id="btn-confirmar-eliminar" class="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50">
+            Sí, eliminar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONTENEDOR DE NOTIFICACIONES TOAST -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none" aria-live="polite"></div>
+
+  <!-- =========================================================
+       MÓDULO 1: CAPA DE PERSISTENCIA, SEGURIDAD Y RESILIENCIA
+       (window.__persistencia)
+  ========================================================== -->
+  <script type="module">
+    /**
+     * CONFIGURACIÓN DE FIREBASE PARA PRODUCCIÓN (GOOGLE SITES)
+     * --------------------------------------------------------
+     * Pega aquí las credenciales de tu proyecto Firebase (o inyecta window.__firebase_config).
+     * Mientras apiKey/projectId estén vacíos, la app operará en modo de respaldo local (IndexedDB)
+     * únicamente para pruebas en este navegador.
+     */
+    const FIREBASE_CONFIG_EXPLICITA = {
+  apiKey: "AIzaSyDHl2OKKiQpGQ0KYGhkoXSKtoa5ea3Ihig",
+  authDomain: "ingreso-hpc.firebaseapp.com",
+  projectId: "ingreso-hpc",
+  storageBucket: "ingreso-hpc.firebasestorage.app",
+  messagingSenderId: "245248393571",
+  appId: "1:245248393571:web:96518d09a25bd6a7979356"
+};
+
+    const APP_ID = (typeof window.__app_id === 'string' && window.__app_id.trim())
+      ? window.__app_id.trim()
+      : 'sacyr-agenda-camiones';
+
+    const IDB_NAME = 'SacyrAgendaDB';
+    const IDB_STORE = 'datos';
+    const IDB_VERSION = 1;
+
+    // Referencias cargadas dinámicamente del SDK Modular de Firebase v11
+    let fbMod = null;
+
+    async function cargarFirebaseSDKv11() {
+      if (fbMod) return fbMod;
+      const [appMod, fsMod, authMod] = await Promise.all([
+        import('https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js'),
+        import('https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js'),
+        import('https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js')
+      ]);
+      fbMod = { ...appMod, ...fsMod, ...authMod };
+      return fbMod;
+    }
+
+    function obtenerFirebaseConfig() {
+      let raw = null;
+      if (typeof window.__firebase_config === 'string' && window.__firebase_config.trim()) {
+        try {
+          raw = JSON.parse(window.__firebase_config);
+        } catch (e) {
+          console.error('Error parseando window.__firebase_config:', e);
+        }
+      } else if (window.__firebase_config && typeof window.__firebase_config === 'object') {
+        raw = window.__firebase_config;
+      } else {
+        raw = FIREBASE_CONFIG_EXPLICITA;
+      }
+      if (raw && raw.apiKey && raw.projectId) {
+        return raw;
+      }
+      return null;
+    }
+
+    function normalizarClaveEquipo(str) {
+      return String(str || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .toLowerCase();
+    }
+
+    function esSinMedioAuxiliarInterno(equipo) {
+      return normalizarClaveEquipo(equipo) === 'sin medio auxiliar';
+    }
+
+    function construirLockId(fecha, hora, equipo) {
+      const slug = normalizarClaveEquipo(equipo).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const horaLimpia = String(hora || '').replace(':', '');
+      return `${fecha}_${horaLimpia}_${slug}`;
+    }
+
+    function requiereLock(reserva) {
+      return Boolean(
+        reserva &&
+        reserva.estado !== 'Cancelado' &&
+        reserva.fecha &&
+        reserva.hora &&
+        reserva.equipo &&
+        !esSinMedioAuxiliarInterno(reserva.equipo)
+      );
+    }
+
+    // --- IndexedDB helpers ---
+    function abrirIDB() {
+      return new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) {
+          reject(new Error('IndexedDB no disponible en este navegador.'));
+          return;
+        }
+        const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error || new Error('Error abriendo SacyrAgendaDB'));
+      });
+    }
+
+    async function idbGet(clave) {
+      const db = await abrirIDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const store = tx.objectStore(IDB_STORE);
+        const req = store.get(clave);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function idbSet(clave, valor) {
+      const db = await abrirIDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        const store = tx.objectStore(IDB_STORE);
+        const req = store.put(valor, clave);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    // --- Estado interno de persistencia ---
+    let fbApp = null;
+    let fbDb = null;
+    let fbAuth = null;
+    let modoNube = false;
+    let unsubReservas = null;
+    let unsubConfig = null;
+    let callbacks = {
+      onReservas: () => {},
+      onConfig: () => {},
+      onAuthChange: () => {},
+      onEstadoPersistencia: () => {}
+    };
+
+    function colReservasRef() {
+      return fbMod.collection(fbDb, 'artifacts', APP_ID, 'public', 'data', 'reservas');
+    }
+    function docReservaRef(id) {
+      return fbMod.doc(fbDb, 'artifacts', APP_ID, 'public', 'data', 'reservas', id);
+    }
+    function docConfigRef() {
+      return fbMod.doc(fbDb, 'artifacts', APP_ID, 'public', 'data', 'configuracion', 'general');
+    }
+    function docBloqueoRef(lockId) {
+      return fbMod.doc(fbDb, 'artifacts', APP_ID, 'public', 'data', 'bloqueos_equipo', lockId);
+    }
+    function docAdminRef(uid) {
+      return fbMod.doc(fbDb, 'artifacts', APP_ID, 'admins', uid);
+    }
+
+    async function verificarUidAdmin(uid) {
+      if (!fbDb || !uid || !fbMod) return false;
+      try {
+        const snap = await fbMod.getDoc(docAdminRef(uid));
+        return snap.exists();
+      } catch (err) {
+        console.error('Error verificando rol admin:', err);
+        return false;
+      }
+    }
+
+    function traducirErrorFirebase(err) {
+      const code = err?.code || '';
+      if (code === 'EQUIPO_BLOQUEADO_CONCURRENCIA') {
+        return err.message;
+      }
+      if (code === 'permission-denied' || String(err?.message || '').includes('permission-denied')) {
+        return 'Permiso denegado por el servidor (permission-denied). Esta acción requiere sesión de Administrador Sacyr.';
+      }
+      if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+        return 'Correo electrónico o contraseña incorrectos.';
+      }
+      if (code === 'auth/invalid-email') {
+        return 'El formato del correo electrónico no es válido.';
+      }
+      if (code === 'auth/too-many-requests') {
+        return 'Demasiados intentos fallidos. Espera unos minutos antes de reintentar.';
+      }
+      if (code === 'unavailable') {
+        return 'Sin conexión con el servidor de Firebase. Revisa tu red e intenta nuevamente.';
+      }
+      return err?.message || 'Error inesperado al sincronizar los datos.';
+    }
+
+    const persistencia = {
+      esModoNube() {
+        return modoNube;
+      },
+
+      traducirError: traducirErrorFirebase,
+
+      async init(opts) {
+        callbacks = { ...callbacks, ...opts };
+        callbacks.onEstadoPersistencia('conectando', 'Conectando...');
+
+        const fbConfig = obtenerFirebaseConfig();
+
+        if (fbConfig) {
+          try {
+            const mod = await cargarFirebaseSDKv11();
+            fbApp = mod.initializeApp(fbConfig);
+            fbDb = mod.getFirestore(fbApp);
+            fbAuth = mod.getAuth(fbApp);
+            modoNube = true;
+
+            mod.onAuthStateChanged(fbAuth, async (user) => {
+              if (user && user.providerData.some((p) => p.providerId === 'password')) {
+                const autorizado = await verificarUidAdmin(user.uid);
+                if (autorizado) {
+                  callbacks.onAuthChange(true, user.email || '');
+                } else {
+                  callbacks.onAuthChange(false, '');
+                }
+              } else {
+                callbacks.onAuthChange(false, '');
+              }
+            });
+
+            // Listener en tiempo real: configuración
+            unsubConfig = mod.onSnapshot(
+              docConfigRef(),
+              (snap) => {
+                if (snap.exists()) {
+                  callbacks.onConfig(snap.data());
+                } else {
+                  callbacks.onConfig(null);
+                }
+              },
+              (err) => {
+                console.error('Error listener configuracion:', err);
+                callbacks.onEstadoPersistencia('error', 'Error al guardar');
+              }
+            );
+
+            // Listener en tiempo real: reservas
+            unsubReservas = mod.onSnapshot(
+              colReservasRef(),
+              (snapshot) => {
+                const lista = [];
+                snapshot.forEach((docSnap) => {
+                  lista.push({ id: docSnap.id, ...docSnap.data() });
+                });
+                callbacks.onReservas(lista);
+                callbacks.onEstadoPersistencia('nube', 'Guardado automático');
+              },
+              (err) => {
+                console.error('Error listener reservas:', err);
+                callbacks.onEstadoPersistencia('error', 'Error al guardar');
+              }
+            );
+
+            return { modo: 'nube' };
+          } catch (err) {
+            console.error('Error inicializando Firebase, fallback a IndexedDB:', err);
+            modoNube = false;
+          }
+        }
+
+        // Modo Local (IndexedDB fallback para pruebas en un solo equipo)
+        modoNube = false;
+        try {
+          const [cfgLocal, reservasLocal] = await Promise.all([
+            idbGet('config'),
+            idbGet('reservas')
+          ]);
+          callbacks.onConfig(cfgLocal || null);
+          callbacks.onReservas(Array.isArray(reservasLocal) ? reservasLocal : null);
+          callbacks.onEstadoPersistencia('local', 'Guardado en este navegador');
+          return { modo: 'local' };
+        } catch (err) {
+          console.error('Error cargando IndexedDB:', err);
+          callbacks.onConfig(null);
+          callbacks.onReservas(null);
+          callbacks.onEstadoPersistencia('error', 'Error al guardar');
+          return { modo: 'local', error: err };
+        }
+      },
+
+      async guardarReserva(reserva, reservaAnterior, todasLasReservasLocal) {
+        if (modoNube) {
+          await fbMod.runTransaction(fbDb, async (tx) => {
+            const rRef = docReservaRef(reserva.id);
+            const rSnap = await tx.get(rRef);
+            const esEdicion = Boolean(reservaAnterior);
+
+            if (!esEdicion && rSnap.exists()) {
+              const e = new Error('Ya existe una reserva con ese identificador. Intenta nuevamente.');
+              e.code = 'EQUIPO_BLOQUEADO_CONCURRENCIA';
+              throw e;
+            }
+
+            const oldLockId = (esEdicion && requiereLock(reservaAnterior))
+              ? construirLockId(reservaAnterior.fecha, reservaAnterior.hora, reservaAnterior.equipo)
+              : null;
+            const newLockId = requiereLock(reserva)
+              ? construirLockId(reserva.fecha, reserva.hora, reserva.equipo)
+              : null;
+
+            if (newLockId && newLockId !== oldLockId) {
+              const newLockRef = docBloqueoRef(newLockId);
+              const newLockSnap = await tx.get(newLockRef);
+              if (newLockSnap.exists()) {
+                const ocupado = newLockSnap.data() || {};
+                const e = new Error(
+                  `El equipo «${reserva.equipo}» acaba de ser reservado a las ${reserva.hora} (${ocupado.porton || 'otro portón'} — ${ocupado.subcontrato || 'otro subcontrato'}). Selecciona otro bloque.`
+                );
+                e.code = 'EQUIPO_BLOQUEADO_CONCURRENCIA';
+                throw e;
+              }
+              tx.set(newLockRef, {
+                reservaId: reserva.id,
+                fecha: reserva.fecha,
+                hora: reserva.hora,
+                equipo: reserva.equipo,
+                porton: reserva.porton,
+                subcontrato: reserva.subcontrato,
+                actualizadoEn: fbMod.serverTimestamp()
+              });
+            }
+
+            if (oldLockId && oldLockId !== newLockId) {
+              tx.delete(docBloqueoRef(oldLockId));
+            }
+
+            const payload = {
+              id: String(reserva.id),
+              codigo: String(reserva.codigo),
+              fecha: String(reserva.fecha),
+              hora: String(reserva.hora),
+              porton: String(reserva.porton),
+              equipo: String(reserva.equipo),
+              subcontrato: String(reserva.subcontrato),
+              responsableSub: String(reserva.responsableSub),
+              telefonoSub: String(reserva.telefonoSub),
+              contactoSacyr: String(reserva.contactoSacyr),
+              email: String(reserva.email),
+              patente: String(reserva.patente || ''),
+              estado: String(reserva.estado),
+              material: String(reserva.material || ''),
+              observaciones: String(reserva.observaciones || '')
+            };
+
+            tx.set(rRef, payload);
+          });
+          callbacks.onEstadoPersistencia('nube', 'Guardado automático');
+        } else {
+          await idbSet('reservas', todasLasReservasLocal);
+          callbacks.onEstadoPersistencia('local', 'Guardado en este navegador');
+        }
+      },
+
+      async eliminarReserva(reserva, todasLasReservasLocal) {
+        if (modoNube) {
+          await fbMod.runTransaction(fbDb, async (tx) => {
+            if (requiereLock(reserva)) {
+              const lockId = construirLockId(reserva.fecha, reserva.hora, reserva.equipo);
+              tx.delete(docBloqueoRef(lockId));
+            }
+            tx.delete(docReservaRef(reserva.id));
+          });
+          callbacks.onEstadoPersistencia('nube', 'Guardado automático');
+        } else {
+          await idbSet('reservas', todasLasReservasLocal);
+          callbacks.onEstadoPersistencia('local', 'Guardado en este navegador');
+        }
+      },
+
+      async guardarConfig(configObj) {
+        if (modoNube) {
+          await fbMod.setDoc(docConfigRef(), configObj);
+          callbacks.onEstadoPersistencia('nube', 'Guardado automático');
+        } else {
+          await idbSet('config', configObj);
+          callbacks.onEstadoPersistencia('local', 'Guardado en este navegador');
+        }
+      },
+
+      async restaurarDemo(reservasDemo, configActual) {
+        if (modoNube) {
+          // Limpiar bloqueos y documentos existentes en nube (solo permitido por firestore.rules para Admin)
+          const [resSnap, lockSnap] = await Promise.all([
+            fbMod.getDocs(colReservasRef()),
+            fbMod.getDocs(fbMod.collection(fbDb, 'artifacts', APP_ID, 'public', 'data', 'bloqueos_equipo'))
+          ]);
+          for (const d of resSnap.docs) {
+            await fbMod.deleteDoc(d.ref);
+          }
+          for (const l of lockSnap.docs) {
+            await fbMod.deleteDoc(l.ref);
+          }
+          for (const r of reservasDemo) {
+            await fbMod.setDoc(docReservaRef(r.id), r);
+            if (requiereLock(r)) {
+              await fbMod.setDoc(docBloqueoRef(construirLockId(r.fecha, r.hora, r.equipo)), {
+                reservaId: r.id,
+                fecha: r.fecha,
+                hora: r.hora,
+                equipo: r.equipo,
+                porton: r.porton,
+                subcontrato: r.subcontrato,
+                actualizadoEn: fbMod.serverTimestamp()
+              });
+            }
+          }
+          await fbMod.setDoc(docConfigRef(), { ...configActual, demoInicializado: true });
+          callbacks.onEstadoPersistencia('nube', 'Guardado automático');
+        } else {
+          await Promise.all([
+            idbSet('reservas', reservasDemo),
+            idbSet('config', { ...configActual, demoInicializado: true })
+          ]);
+          callbacks.onEstadoPersistencia('local', 'Guardado en este navegador');
+        }
+      },
+
+      async guardarInicialLocal(configObj, reservasArr) {
+        if (modoNube) return;
+        await Promise.all([
+          idbSet('config', configObj),
+          idbSet('reservas', reservasArr)
+        ]);
+        callbacks.onEstadoPersistencia('local', 'Guardado en este navegador');
+      },
+
+      async loginAdmin(email, password) {
+        if (!modoNube || !fbAuth) {
+          throw new Error('Firebase Authentication no está configurado en esta instancia local.');
+        }
+        const cred = await fbMod.signInWithEmailAndPassword(fbAuth, email, password);
+        const esAutorizado = await verificarUidAdmin(cred.user.uid);
+        if (!esAutorizado) {
+          await fbMod.signOut(fbAuth);
+          throw new Error('Tu cuenta inició sesión correctamente, pero no figura en la lista de Administradores Sacyr (admins/{uid}).');
+        }
+        callbacks.onAuthChange(true, cred.user.email || email);
+        return { email: cred.user.email || email, uid: cred.user.uid };
+      },
+
+      async logoutAdmin() {
+        if (modoNube && fbAuth) {
+          await fbMod.signOut(fbAuth);
+        }
+        callbacks.onAuthChange(false, '');
+      },
+
+      activarAdminLocalPreview() {
+        if (modoNube) {
+          throw new Error('Acción no permitida en modo nube. Inicia sesión con Firebase Authentication.');
+        }
+        callbacks.onAuthChange(true, 'admin-local@sacyr.preview');
+      },
+
+      destruirListeners() {
+        if (typeof unsubReservas === 'function') unsubReservas();
+        if (typeof unsubConfig === 'function') unsubConfig();
+      }
+    };
+
+    window.__persistencia = persistencia;
+  </script>
+
+  <!-- =========================================================
+       MÓDULO 2: LÓGICA OPERATIVA, REGLAS DE NEGOCIO E INTERFAZ
+  ========================================================== -->
+  <script type="module">
+    const HORAS_DISPONIBLES = [
+      '07:00', '08:00', '09:00', '10:00', '11:00', '12:00',
+      '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00'
+    ];
+
+    const ESTADOS_PERMITIDOS = ['Agendado', 'En Obra', 'Completado', 'Cancelado'];
+
+    const CONFIG_DEFAULT = {
+      portonEstricto: false,
+      anticipacion24h: true,
+      portones: ['Portón 1', 'Portón 2', 'Portón 3', 'Portón 4', 'Portón 5'],
+      equipos: ['Manipulador Telescópico', 'GT1', 'GT2', 'Grúa Móvil', 'Sin medio auxiliar'],
+      emailjs: {
+        activo: false,
+        publicKey: '',
+        serviceId: '',
+        templateId: ''
+      },
+      demoInicializado: true
+    };
+
+    const estadoApp = {
+      config: clonarObjeto(CONFIG_DEFAULT),
+      reservas: [],
+      fechaSeleccionada: '',
+      vistaActual: 'agenda',
+      esAdmin: false,
+      adminEmail: '',
+      idPendienteEliminar: null,
+      comprobanteActual: null,
+      guardando: false
+    };
+
+    // =========================================================
+    // UTILIDADES SEGURAS (FECHAS LOCALES, XSS, PORTAPAPELES)
+    // =========================================================
+    function clonarObjeto(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function escaparHTML(valor) {
+      return String(valor ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizarTexto(str) {
+      return String(str ?? '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .toLowerCase();
+    }
+
+    function esSinMedioAuxiliar(equipo) {
+      return normalizarTexto(equipo) === 'sin medio auxiliar';
+    }
+
+    function formatearFechaLocalISO(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function obtenerFechaHoyLocal() {
+      return formatearFechaLocalISO(new Date());
+    }
+
+    function parsearFechaLocal(fechaStr) {
+      if (!fechaStr || !/^\d{4}-\d{2}-\d{2}$/.test(fechaStr)) {
+        return new Date();
+      }
+      const [y, m, d] = fechaStr.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function parsearFechaHoraLocal(fechaStr, horaStr) {
+      const [y, m, d] = fechaStr.split('-').map(Number);
+      const [hh, mm] = (horaStr || '00:00').split(':').map(Number);
+      return new Date(y, m - 1, d, hh || 0, mm || 0, 0, 0);
+    }
+
+    function sumarDias(fechaStr, delta) {
+      const dt = parsearFechaLocal(fechaStr);
+      dt.setDate(dt.getDate() + delta);
+      return formatearFechaLocalISO(dt);
+    }
+
+    function formatearFechaLegibleCL(fechaStr) {
+      const dt = parsearFechaLocal(fechaStr);
+      return new Intl.DateTimeFormat('es-CL', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+      }).format(dt);
+    }
+
+    function formatearFechaCortaCL(fechaStr) {
+      if (fechaStr === obtenerFechaHoyLocal()) return 'Hoy';
+      const dt = parsearFechaLocal(fechaStr);
+      return new Intl.DateTimeFormat('es-CL', {
+        day: '2-digit',
+        month: 'short'
+      }).format(dt);
+    }
+
+    function esBloqueMenor24h(fechaStr, horaStr, referencia = new Date()) {
+      if (!fechaStr || !horaStr) return false;
+      const inicioBloque = parsearFechaHoraLocal(fechaStr, horaStr);
+      const diffMs = inicioBloque.getTime() - referencia.getTime();
+      return diffMs < 24 * 60 * 60 * 1000;
+    }
+
+    function obtenerPrimerBloqueValido24h(referencia = new Date()) {
+      let fechaIter = formatearFechaLocalISO(referencia);
+      for (let dia = 0; dia < 14; dia++) {
+        for (const hora of HORAS_DISPONIBLES) {
+          if (!esBloqueMenor24h(fechaIter, hora, referencia)) {
+            return { fecha: fechaIter, hora };
+          }
+        }
+        fechaIter = sumarDias(fechaIter, 1);
+      }
+      return { fecha: sumarDias(obtenerFechaHoyLocal(), 2), hora: HORAS_DISPONIBLES[0] };
+    }
+
+    function generarCodigoUnico(reservasExistentes) {
+      const anio = new Date().getFullYear();
+      const existentes = new Set(reservasExistentes.map((r) => String(r.codigo || '')));
+      let maxNum = 1000;
+      const prefijo = `OBR-${anio}-`;
+      for (const r of reservasExistentes) {
+        if (typeof r.codigo === 'string' && r.codigo.startsWith(prefijo)) {
+          const num = parseInt(r.codigo.slice(prefijo.length), 10);
+          if (!Number.isNaN(num) && num > maxNum) maxNum = num;
+        }
+      }
+      let candidatoNum = maxNum + 1;
+      let codigo = `${prefijo}${String(candidatoNum).padStart(4, '0')}`;
+      let intentos = 0;
+      while (existentes.has(codigo) && intentos < 1000) {
+        candidatoNum += 1;
+        codigo = `${prefijo}${String(candidatoNum).padStart(4, '0')}`;
+        intentos += 1;
+      }
+      if (existentes.has(codigo)) {
+        const rand = Math.floor(1000 + Math.random() * 9000);
+        codigo = `${prefijo}${rand}`;
+      }
+      return codigo;
+    }
+
+    function crearDatosDemo() {
+      const hoy = obtenerFechaHoyLocal();
+      const anio = new Date().getFullYear();
+      return [
+        {
+          id: 'demo-1',
+          codigo: `OBR-${anio}-1001`,
+          fecha: hoy,
+          hora: '14:00',
+          porton: 'Portón 2',
+          equipo: 'Manipulador Telescópico',
+          subcontrato: 'Estructuras Metálicas Andinas',
+          responsableSub: 'Roberto Gómez',
+          telefonoSub: '+56 9 8451 2230',
+          contactoSacyr: 'Carlos Mendoza',
+          email: 'logistica@metalicasandinas.cl',
+          patente: 'GHJK-45',
+          estado: 'Agendado',
+          material: 'Vigas metálicas',
+          observaciones: 'Descarga de vigas metálicas sector norte.'
+        },
+        {
+          id: 'demo-2',
+          codigo: `OBR-${anio}-1002`,
+          fecha: hoy,
+          hora: '14:00',
+          porton: 'Portón 3',
+          equipo: 'GT1',
+          subcontrato: 'Hormigones del Sur',
+          responsableSub: 'Patricia Soto',
+          telefonoSub: '+56 9 7120 9941',
+          contactoSacyr: 'María José Silva',
+          email: 'despacho@hormigonesdelsur.cl',
+          patente: 'ABCD-12',
+          estado: 'En Obra',
+          material: 'Pallets de enfierradura',
+          observaciones: 'Pallets de enfierradura para losa piso 3.'
+        }
+      ];
+    }
+
+    function actualizarHashFecha(fechaStr) {
+      try {
+        window.history.replaceState(null, '', `#fecha=${encodeURIComponent(fechaStr)}`);
+      } catch (_err) {
+        // Silencioso en iframes sandboxed (Google Sites) donde history.replaceState lanza SecurityError
+      }
+    }
+
+    function leerFechaDesdeHash() {
+      try {
+        const hash = window.location.hash || '';
+        const match = hash.match(/fecha=(\d{4}-\d{2}-\d{2})/);
+        if (match && match[1]) {
+          return match[1];
+        }
+      } catch (_err) {
+        // Ignorar errores de acceso en iframe
+      }
+      return null;
+    }
+
+    async function copiarTextoPortapapeles(texto) {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        try {
+          await navigator.clipboard.writeText(texto);
+          return true;
+        } catch (_err) {
+          // Fallback para iframes que bloquean Clipboard API
+        }
+      }
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = texto;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-9999px';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return Boolean(ok);
+      } catch (_err) {
+        return false;
+      }
+    }
+
+    function validarFormatoEmail(email) {
+      return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email || '').trim());
+    }
+
+    // =========================================================
+    // NOTIFICACIONES TOAST (CERO alert/confirm/prompt)
+    // =========================================================
+    function mostrarToast(mensaje, tipo = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const estilos = {
+        success: 'bg-emerald-900 text-white border-emerald-700',
+        error: 'bg-rose-900 text-white border-rose-700',
+        warning: 'bg-amber-800 text-white border-amber-600',
+        info: 'bg-sacyr-900 text-white border-sacyr-700'
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `animate-toast pointer-events-auto rounded-xl border shadow-lg px-4 py-3 text-xs sm:text-sm flex items-start justify-between gap-3 ${estilos[tipo] || estilos.info}`;
+      toast.innerHTML = `
+        <span class="leading-snug">${escaparHTML(mensaje)}</span>
+        <button type="button" class="shrink-0 text-white/75 hover:text-white font-bold leading-none" aria-label="Cerrar notificación">&times;</button>
+      `;
+      const cerrarBtn = toast.querySelector('button');
+      const remover = () => {
+        if (toast.parentNode) toast.parentNode.removeChild(toast);
+      };
+      cerrarBtn.addEventListener('click', remover);
+      container.appendChild(toast);
+      window.setTimeout(remover, 5000);
+    }
+
+    // =========================================================
+    // FUNCIÓN PURA CENTRALIZADA: evaluarConflicto(candidata)
+    // =========================================================
+    function evaluarConflicto(candidata, listaReservas = estadoApp.reservas, cfg = estadoApp.config, ahora = new Date()) {
+      const errores = [];
+      const avisos = [];
+
+      if (!candidata || !candidata.fecha || !candidata.hora) {
+        return { bloqueado: false, errores, avisos };
+      }
+
+      const original = candidata.id
+        ? listaReservas.find((r) => r.id === candidata.id) || null
+        : null;
+
+      // Regla 3 — Anticipación mínima de 24 horas
+      if (cfg.anticipacion24h && esBloqueMenor24h(candidata.fecha, candidata.hora, ahora)) {
+        const esMismaFechaHoraExistente = Boolean(
+          original &&
+          original.fecha === candidata.fecha &&
+          original.hora === candidata.hora
+        );
+
+        if (!esMismaFechaHoraExistente) {
+          const primero = obtenerPrimerBloqueValido24h(ahora);
+          const detallePrimero = `${formatearFechaCortaCL(primero.fecha)} (${primero.fecha}) a las ${primero.hora}`;
+          if (original) {
+            errores.push(
+              `No es posible reprogramar a un bloque con menos de 24 horas de anticipación. Primer bloque válido: ${detallePrimero}.`
+            );
+          } else {
+            errores.push(
+              `Se exige un mínimo de 24 horas de anticipación para nuevas reservas. Primer bloque disponible: ${detallePrimero}.`
+            );
+          }
+        }
+      }
+
+      // Si el estado candidato es Cancelado, no genera conflictos de equipo ni portón
+      if (candidata.estado === 'Cancelado') {
+        return { bloqueado: errores.length > 0, errores, avisos };
+      }
+
+      const activasMismoBloque = listaReservas.filter((r) =>
+        r.id !== candidata.id &&
+        r.estado !== 'Cancelado' &&
+        r.fecha === candidata.fecha &&
+        r.hora === candidata.hora
+      );
+
+      // Regla 1 — Medio auxiliar (BLOQUEO ESTRICTO SIEMPRE, excepto 'Sin medio auxiliar')
+      if (candidata.equipo && !esSinMedioAuxiliar(candidata.equipo)) {
+        const equipoNorm = normalizarTexto(candidata.equipo);
+        const choqueEquipo = activasMismoBloque.find((r) => normalizarTexto(r.equipo) === equipoNorm);
+        if (choqueEquipo) {
+          errores.push(
+            `Conflicto de medio auxiliar: «${candidata.equipo}» ya está ocupado a las ${candidata.hora} en ${choqueEquipo.porton} por ${choqueEquipo.subcontrato}.`
+          );
+        }
+      }
+
+      // Regla 2 — Portón / Entrada (CONFIGURABLE: portonEstricto)
+      if (candidata.porton) {
+        const portonNorm = normalizarTexto(candidata.porton);
+        const enMismoPorton = activasMismoBloque.filter((r) => normalizarTexto(r.porton) === portonNorm);
+        if (enMismoPorton.length > 0) {
+          const descripcionOtros = enMismoPorton
+            .map((r) => `${r.subcontrato} (${r.equipo})`)
+            .join(', ');
+          if (cfg.portonEstricto) {
+            errores.push(
+              `Conflicto de portón (modo estricto): ${candidata.porton} ya está reservado a las ${candidata.hora} por ${descripcionOtros}.`
+            );
+          } else {
+            avisos.push(
+              `Portón compartido: ${candidata.porton} a las ${candidata.hora} ya tiene asignado a ${descripcionOtros}. Puedes agendar con distinto medio auxiliar.`
+            );
+          }
+        }
+      }
+
+      return {
+        bloqueado: errores.length > 0,
+        errores,
+        avisos
+      };
+    }
+
+    // Exponer función pura para verificación y auditoría
+    window.__evaluarConflicto = evaluarConflicto;
+    window.__obtenerEstadoDebug = () => ({
+      esAdmin: estadoApp.esAdmin,
+      fechaSeleccionada: estadoApp.fechaSeleccionada,
+      config: clonarObjeto(estadoApp.config),
+      reservasCount: estadoApp.reservas.length
+    });
+
+    // =========================================================
+    // ESTILOS SEMÁNTICOS POR ESTADO
+    // =========================================================
+    function clasesEstadoBadge(estado) {
+      switch (estado) {
+        case 'Agendado':
+          return 'bg-sky-100 text-sky-800 border border-sky-200';
+        case 'En Obra':
+          return 'bg-amber-100 text-amber-800 border border-amber-200';
+        case 'Completado':
+          return 'bg-emerald-100 text-emerald-800 border border-emerald-200';
+        case 'Cancelado':
+          return 'bg-rose-100 text-rose-800 border border-rose-200';
+        default:
+          return 'bg-slate-100 text-slate-700 border border-slate-200';
+      }
+    }
+
+    function clasesTarjetaAgenda(estado) {
+      switch (estado) {
+        case 'Agendado':
+          return 'bg-sky-50/90 hover:bg-sky-100/80 border-sky-200 border-l-4 border-l-sky-500';
+        case 'En Obra':
+          return 'bg-amber-50/90 hover:bg-amber-100/80 border-amber-200 border-l-4 border-l-amber-500';
+        case 'Completado':
+          return 'bg-emerald-50/90 hover:bg-emerald-100/80 border-emerald-200 border-l-4 border-l-emerald-500';
+        default:
+          return 'bg-slate-50 hover:bg-slate-100 border-slate-200 border-l-4 border-l-slate-400';
+      }
+    }
+
+    // =========================================================
+    // REHIDRATACIÓN DE SELECTORES
+    // =========================================================
+    function repoblarSelectoresDinamicos() {
+      // Horas del formulario
+      const selHora = document.getElementById('res-hora');
+      const horaPrevia = selHora.value;
+      selHora.innerHTML = HORAS_DISPONIBLES
+        .map((h) => `<option value="${escaparHTML(h)}">${escaparHTML(h)} – ${escaparHTML(calcularHoraFin(h))}</option>`)
+        .join('');
+      if (HORAS_DISPONIBLES.includes(horaPrevia)) selHora.value = horaPrevia;
+
+      // Portones formulario + filtro
+      const selPorton = document.getElementById('res-porton');
+      const prevResPorton = selPorton.value;
+      selPorton.innerHTML = estadoApp.config.portones
+        .map((p) => `<option value="${escaparHTML(p)}">${escaparHTML(p)}</option>`)
+        .join('');
+      if (estadoApp.config.portones.includes(prevResPorton)) selPorton.value = prevResPorton;
+
+      const filPorton = document.getElementById('filtro-porton');
+      const prevFilPorton = filPorton.value;
+      filPorton.innerHTML = '<option value="">Todos los portones</option>' +
+        estadoApp.config.portones
+          .map((p) => `<option value="${escaparHTML(p)}">${escaparHTML(p)}</option>`)
+          .join('');
+      if (estadoApp.config.portones.includes(prevFilPorton)) filPorton.value = prevFilPorton;
+
+      // Equipos formulario + filtro
+      const selEquipo = document.getElementById('res-equipo');
+      const prevResEquipo = selEquipo.value;
+      selEquipo.innerHTML = estadoApp.config.equipos
+        .map((e) => `<option value="${escaparHTML(e)}">${escaparHTML(e)}</option>`)
+        .join('');
+      if (estadoApp.config.equipos.includes(prevResEquipo)) selEquipo.value = prevResEquipo;
+
+      const filEquipo = document.getElementById('filtro-equipo');
+      const prevFilEquipo = filEquipo.value;
+      filEquipo.innerHTML = '<option value="">Todos los equipos</option>' +
+        estadoApp.config.equipos
+          .map((e) => `<option value="${escaparHTML(e)}">${escaparHTML(e)}</option>`)
+          .join('');
+      if (estadoApp.config.equipos.includes(prevFilEquipo)) filEquipo.value = prevFilEquipo;
+    }
+
+    function calcularHoraFin(horaStr) {
+      const [h, m] = horaStr.split(':').map(Number);
+      return `${String(h + 1).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    // =========================================================
+    // RENDERIZADO GENERAL DE CABECERA, KPI, FECHAS Y VISTAS
+    // =========================================================
+    function actualizarEstadoPersistenciaUI(tipo, texto) {
+      const dot = document.getElementById('badge-persistencia-dot');
+      const lbl = document.getElementById('badge-persistencia-texto');
+      lbl.textContent = texto;
+      dot.className = 'w-2 h-2 rounded-full shrink-0 ' + (
+        tipo === 'nube' ? 'bg-emerald-400' :
+        tipo === 'local' ? 'bg-sky-300' :
+        tipo === 'error' ? 'bg-rose-400' : 'bg-amber-400 animate-pulse'
+      );
+
+      const bannerLocal = document.getElementById('banner-modo-local');
+      if (tipo === 'local') {
+        bannerLocal.classList.remove('hidden');
+      } else if (tipo === 'nube') {
+        bannerLocal.classList.add('hidden');
+      }
+    }
+
+    function renderizarCabeceraYPermisos() {
+      const { esAdmin, config } = estadoApp;
+
+      // Badge Portón
+      const badgePorton = document.getElementById('badge-porton');
+      const badgePortonTexto = document.getElementById('badge-porton-texto');
+      badgePortonTexto.textContent = config.portonEstricto ? 'Portón estricto' : 'Portón compartible';
+
+      if (esAdmin) {
+        badgePorton.disabled = false;
+        badgePorton.title = 'Clic para alternar entre Portón compartible y Portón estricto (Modo Admin)';
+        badgePorton.className = config.portonEstricto
+          ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors bg-rose-500/25 hover:bg-rose-500/35 text-rose-100 border-rose-300/40 cursor-pointer'
+          : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors bg-sky-500/25 hover:bg-sky-500/35 text-sky-100 border-sky-300/40 cursor-pointer';
+      } else {
+        badgePorton.disabled = true;
+        badgePorton.title = 'Regla de portón (solo modificable por Administrador Sacyr)';
+        badgePorton.className = config.portonEstricto
+          ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border bg-rose-500/20 text-rose-100 border-rose-300/30 cursor-default'
+          : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border bg-sky-500/20 text-sky-100 border-sky-300/30 cursor-default';
+      }
+
+      // Badge Anticipación 24h
+      const badgeAnt = document.getElementById('badge-anticipacion');
+      badgeAnt.classList.toggle('hidden', !config.anticipacion24h);
+
+      // Badge Modo de Acceso
+      const badgeModo = document.getElementById('badge-modo-acceso');
+      const badgeModoTexto = document.getElementById('badge-modo-acceso-texto');
+      if (esAdmin) {
+        badgeModoTexto.textContent = 'Admin Sacyr';
+        badgeModo.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-400/25 text-emerald-100 border border-emerald-300/45';
+      } else {
+        badgeModoTexto.textContent = 'Solo lectura y alta';
+        badgeModo.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-200/15 text-sky-100 border border-sky-200/30';
+      }
+
+      // Botones Admin
+      document.getElementById('btn-config').classList.toggle('hidden', !esAdmin);
+      document.getElementById('btn-exportar-csv').classList.toggle('hidden', !esAdmin);
+
+      // Botón Acceso Admin / Salir Admin
+      const btnAdmin = document.getElementById('btn-acceso-admin');
+      const btnAdminTexto = document.getElementById('btn-acceso-admin-texto');
+      if (esAdmin) {
+        btnAdminTexto.textContent = 'Salir Admin';
+        btnAdmin.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold bg-amber-400/25 hover:bg-amber-400/35 text-amber-100 border border-amber-300/40 transition-colors';
+      } else {
+        btnAdminTexto.textContent = 'Acceso Admin';
+        btnAdmin.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white/10 hover:bg-white/20 text-slate-100 border border-white/20 transition-colors';
+      }
+
+      // Buscador y textos contextuales
+      const inputBusqueda = document.getElementById('filtro-busqueda');
+      inputBusqueda.placeholder = esAdmin
+        ? 'Buscar código, subcontrato, responsable, correo, patente, material...'
+        : 'Buscar código, subcontrato, contacto Sacyr, material, portón...';
+
+      document.getElementById('subtitulo-vista-agenda').textContent = esAdmin
+        ? 'Modo Administrador: clic en un bloque vacío para crear o en una tarjeta para editar/cambiar estado.'
+        : 'Haz clic en un bloque disponible para agendar, o sobre una reserva existente para ver su detalle operativo.';
+
+      document.getElementById('subtitulo-vista-lista').textContent = esAdmin
+        ? 'Vista completa de administrador: incluye contacto de terceros, patente, edición, cambio rápido de estado y comprobantes.'
+        : 'Vista pública de solo lectura (correo y teléfono de terceros protegidos).';
+
+      document.getElementById('footer-modo-info').textContent = esAdmin
+        ? `Sesión activa: Administrador Sacyr (${estadoApp.adminEmail || 'autorizado'}).`
+        : 'Modo Público: consulta de disponibilidad y creación de reservas.';
+    }
+
+    function renderizarKPIs() {
+      const delDia = estadoApp.reservas.filter((r) => r.fecha === estadoApp.fechaSeleccionada);
+      const activas = delDia.filter((r) => r.estado !== 'Cancelado');
+      const agendados = delDia.filter((r) => r.estado === 'Agendado').length;
+      const enObra = delDia.filter((r) => r.estado === 'En Obra').length;
+      const completados = delDia.filter((r) => r.estado === 'Completado').length;
+
+      document.getElementById('kpi-total').textContent = String(activas.length);
+      document.getElementById('kpi-agendados').textContent = String(agendados);
+      document.getElementById('kpi-en-obra').textContent = String(enObra);
+      document.getElementById('kpi-completados').textContent = String(completados);
+    }
+
+    function renderizarBarraFechas() {
+      const selector = document.getElementById('fecha-selector');
+      selector.value = estadoApp.fechaSeleccionada;
+      document.getElementById('fecha-legible').textContent = formatearFechaLegibleCL(estadoApp.fechaSeleccionada);
+
+      const mapaConteo = new Map();
+      for (const r of estadoApp.reservas) {
+        if (!r.fecha) continue;
+        if (!mapaConteo.has(r.fecha)) mapaConteo.set(r.fecha, 0);
+        if (r.estado !== 'Cancelado') {
+          mapaConteo.set(r.fecha, mapaConteo.get(r.fecha) + 1);
+        }
+      }
+
+      const fechasOrdenadas = Array.from(mapaConteo.keys()).sort();
+      const barra = document.getElementById('barra-fechas-reservas');
+      if (fechasOrdenadas.length === 0) {
+        barra.innerHTML = '<span class="text-xs text-slate-400 italic">Sin registros aún</span>';
+        return;
+      }
+
+      barra.innerHTML = fechasOrdenadas.map((f) => {
+        const count = mapaConteo.get(f);
+        const activa = f === estadoApp.fechaSeleccionada;
+        const clases = activa
+          ? 'bg-sacyr-800 text-white border-sacyr-800 shadow-xs'
+          : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200';
+        const badgeCls = activa
+          ? 'bg-white/20 text-white'
+          : 'bg-white text-sacyr-800 border border-slate-200';
+        return `
+          <button
+            type="button"
+            data-fecha-pill="${escaparHTML(f)}"
+            class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${clases}"
+          >
+            <span>${escaparHTML(formatearFechaCortaCL(f))}</span>
+            <span class="px-1.5 py-0.2 rounded-full text-[11px] tabular-nums ${badgeCls}">${count}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderizarAgendaPortones() {
+      const portones = estadoApp.config.portones;
+      const fecha = estadoApp.fechaSeleccionada;
+      const ahora = new Date();
+      const activasDia = estadoApp.reservas.filter((r) => r.fecha === fecha && r.estado !== 'Cancelado');
+
+      const thead = document.getElementById('thead-agenda-portones');
+      thead.innerHTML = `
+        <tr class="bg-slate-100/90 border-b border-slate-200">
+          <th class="sticky-corner bg-slate-100 px-3 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-slate-600 w-24 border-r border-slate-200">
+            Bloque
+          </th>
+          ${portones.map((p) => `
+            <th class="px-3 py-2.5 text-left text-xs font-bold text-sacyr-900 border-r border-slate-200 last:border-r-0 min-w-[180px]">
+              ${escaparHTML(p)}
+            </th>
+          `).join('')}
+        </tr>
+      `;
+
+      const tbody = document.getElementById('tbody-agenda-portones');
+      tbody.innerHTML = HORAS_DISPONIBLES.map((hora) => {
+        const bloqueado24 = estadoApp.config.anticipacion24h && esBloqueMenor24h(fecha, hora, ahora);
+
+        const celdas = portones.map((porton) => {
+          const reservasCelda = activasDia.filter(
+            (r) => r.hora === hora && normalizarTexto(r.porton) === normalizarTexto(porton)
+          );
+
+          if (reservasCelda.length === 0) {
+            if (bloqueado24) {
+              return `
+                <td class="p-2 align-top border-r border-slate-200 last:border-r-0 bg-slate-50/80">
+                  <div class="w-full min-h-[68px] rounded-lg border border-dashed border-slate-200 bg-slate-100/70 flex flex-col items-center justify-center text-center px-2 py-2 select-none">
+                    <span class="text-[11px] font-semibold text-slate-400">Bloqueado (&lt;24h)</span>
+                  </div>
+                </td>
+              `;
+            }
+            return `
+              <td class="p-2 align-top border-r border-slate-200 last:border-r-0">
+                <button
+                  type="button"
+                  data-accion="nuevo-bloque"
+                  data-hora="${escaparHTML(hora)}"
+                  data-porton="${escaparHTML(porton)}"
+                  class="w-full min-h-[68px] rounded-lg border border-dashed border-slate-300 hover:border-sacyr-600 hover:bg-sacyr-50/70 text-slate-400 hover:text-sacyr-800 transition-colors flex items-center justify-center text-xs font-semibold"
+                >
+                  + Reservar
+                </button>
+              </td>
+            `;
+          }
+
+          // Tarjetas ocupadas — REQUISITO EXPLÍCITO: mostrar Material en lugar de Patente
+          const tarjetasHtml = reservasCelda.map((r) => {
+            const textoMaterial = (r.material && r.material.trim())
+              ? r.material.trim()
+              : ((r.observaciones && r.observaciones.trim()) ? r.observaciones.trim() : '—');
+
+            return `
+              <button
+                type="button"
+                data-accion="abrir-reserva"
+                data-id="${escaparHTML(r.id)}"
+                title="${escaparHTML(textoMaterial)}"
+                class="w-full text-left rounded-lg border p-2 transition-all shadow-2xs ${clasesTarjetaAgenda(r.estado)}"
+              >
+                <div class="flex items-center justify-between gap-1 mb-1">
+                  <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full ${clasesEstadoBadge(r.estado)}">
+                    ${escaparHTML(r.estado)}
+                  </span>
+                  <span class="text-[10px] font-semibold text-slate-500 truncate max-w-[110px]" title="${escaparHTML(r.equipo)}">
+                    ${escaparHTML(r.equipo)}
+                  </span>
+                </div>
+                <p class="text-xs font-bold text-slate-900 truncate" title="${escaparHTML(r.subcontrato)}">
+                  ${escaparHTML(r.subcontrato)}
+                </p>
+                <p class="text-[11px] font-medium text-sacyr-800 truncate mt-0.5" title="${escaparHTML(textoMaterial)}">
+                  <span class="text-slate-500 font-normal">Mat.:</span> ${escaparHTML(textoMaterial)}
+                </p>
+                <p class="text-[11px] text-slate-600 truncate mt-0.5" title="${escaparHTML(r.contactoSacyr)}">
+                  <span class="text-slate-400">Sacyr:</span> ${escaparHTML(r.contactoSacyr)}
+                </p>
+              </button>
+            `;
+          }).join('');
+
+          const btnAgregarAdicional = (!estadoApp.config.portonEstricto && !bloqueado24)
+            ? `
+              <button
+                type="button"
+                data-accion="nuevo-bloque"
+                data-hora="${escaparHTML(hora)}"
+                data-porton="${escaparHTML(porton)}"
+                class="w-full py-1 px-2 rounded-md border border-dashed border-slate-300 hover:border-sacyr-600 hover:bg-sacyr-50 text-[11px] font-semibold text-slate-500 hover:text-sacyr-800 transition-colors"
+              >
+                + Agregar
+              </button>
+            `
+            : '';
+
+          return `
+            <td class="p-2 align-top border-r border-slate-200 last:border-r-0">
+              <div class="space-y-1.5">
+                ${tarjetasHtml}
+                ${btnAgregarAdicional}
+              </div>
+            </td>
+          `;
+        }).join('');
+
+        return `
+          <tr class="hover:bg-slate-50/40">
+            <td class="sticky-col bg-white px-3 py-2.5 align-top border-r border-slate-200">
+              <div class="text-xs font-extrabold text-sacyr-900 tabular-nums">${escaparHTML(hora)}</div>
+              <div class="text-[10px] text-slate-400 tabular-nums">${escaparHTML(calcularHoraFin(hora))}</div>
+            </td>
+            ${celdas}
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderizarDisponibilidadEquipos() {
+      const equipos = estadoApp.config.equipos;
+      const fecha = estadoApp.fechaSeleccionada;
+      const ahora = new Date();
+      const activasDia = estadoApp.reservas.filter((r) => r.fecha === fecha && r.estado !== 'Cancelado');
+
+      const thead = document.getElementById('thead-equipos');
+      thead.innerHTML = `
+        <tr class="bg-slate-100/90 border-b border-slate-200">
+          <th class="sticky-corner bg-slate-100 px-3 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-slate-600 w-24 border-r border-slate-200">
+            Bloque
+          </th>
+          ${equipos.map((eq) => `
+            <th class="px-3 py-2.5 text-left text-xs font-bold text-sacyr-900 border-r border-slate-200 last:border-r-0 min-w-[175px]">
+              ${escaparHTML(eq)}
+              ${esSinMedioAuxiliar(eq) ? '<span class="block text-[10px] font-normal text-slate-500">Concurrencia libre</span>' : ''}
+            </th>
+          `).join('')}
+        </tr>
+      `;
+
+      const tbody = document.getElementById('tbody-equipos');
+      tbody.innerHTML = HORAS_DISPONIBLES.map((hora) => {
+        const bloqueado24 = estadoApp.config.anticipacion24h && esBloqueMenor24h(fecha, hora, ahora);
+
+        const celdas = equipos.map((eq) => {
+          const usos = activasDia.filter(
+            (r) => r.hora === hora && normalizarTexto(r.equipo) === normalizarTexto(eq)
+          );
+          const esLibreConcurrente = esSinMedioAuxiliar(eq);
+
+          if (usos.length === 0) {
+            if (bloqueado24) {
+              return `
+                <td class="p-2 align-top border-r border-slate-200 last:border-r-0 bg-slate-50/80">
+                  <div class="min-h-[54px] rounded-lg border border-dashed border-slate-200 bg-slate-100/70 flex items-center justify-center text-[11px] font-semibold text-slate-400">
+                    Bloqueado (&lt;24h)
+                  </div>
+                </td>
+              `;
+            }
+            return `
+              <td class="p-2 align-top border-r border-slate-200 last:border-r-0">
+                <button
+                  type="button"
+                  data-accion="nuevo-equipo"
+                  data-hora="${escaparHTML(hora)}"
+                  data-equipo="${escaparHTML(eq)}"
+                  class="w-full min-h-[54px] rounded-lg border border-emerald-200 bg-emerald-50/60 hover:bg-emerald-100/70 text-emerald-700 text-xs font-semibold transition-colors flex items-center justify-center"
+                >
+                  Libre · + Reservar
+                </button>
+              </td>
+            `;
+          }
+
+          const itemsHtml = usos.map((r) => `
+            <button
+              type="button"
+              data-accion="abrir-reserva"
+              data-id="${escaparHTML(r.id)}"
+              class="w-full text-left rounded-lg border p-2 transition-colors ${clasesTarjetaAgenda(r.estado)}"
+            >
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[11px] font-bold text-sacyr-900 truncate">${escaparHTML(r.porton)}</span>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full ${clasesEstadoBadge(r.estado)}">${escaparHTML(r.estado)}</span>
+              </div>
+              <p class="text-xs font-semibold text-slate-800 truncate mt-0.5" title="${escaparHTML(r.subcontrato)}">
+                ${escaparHTML(r.subcontrato)}
+              </p>
+            </button>
+          `).join('');
+
+          const btnExtra = (esLibreConcurrente && !bloqueado24)
+            ? `
+              <button
+                type="button"
+                data-accion="nuevo-equipo"
+                data-hora="${escaparHTML(hora)}"
+                data-equipo="${escaparHTML(eq)}"
+                class="w-full py-1 px-2 rounded-md border border-dashed border-emerald-300 hover:bg-emerald-50 text-[11px] font-semibold text-emerald-700 transition-colors"
+              >
+                + Agregar otro
+              </button>
+            `
+            : '';
+
+          return `
+            <td class="p-2 align-top border-r border-slate-200 last:border-r-0">
+              <div class="space-y-1.5">${itemsHtml}${btnExtra}</div>
+            </td>
+          `;
+        }).join('');
+
+        return `
+          <tr class="hover:bg-slate-50/40">
+            <td class="sticky-col bg-white px-3 py-2.5 align-top border-r border-slate-200">
+              <div class="text-xs font-extrabold text-sacyr-900 tabular-nums">${escaparHTML(hora)}</div>
+              <div class="text-[10px] text-slate-400 tabular-nums">${escaparHTML(calcularHoraFin(hora))}</div>
+            </td>
+            ${celdas}
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function obtenerRegistrosFiltrados() {
+      const q = normalizarTexto(document.getElementById('filtro-busqueda').value);
+      const est = document.getElementById('filtro-estado').value;
+      const por = document.getElementById('filtro-porton').value;
+      const eq = document.getElementById('filtro-equipo').value;
+      const todasFechas = document.getElementById('filtro-todas-fechas').checked;
+
+      return estadoApp.reservas
+        .filter((r) => {
+          if (!todasFechas && r.fecha !== estadoApp.fechaSeleccionada) return false;
+          if (est && r.estado !== est) return false;
+          if (por && normalizarTexto(r.porton) !== normalizarTexto(por)) return false;
+          if (eq && normalizarTexto(r.equipo) !== normalizarTexto(eq)) return false;
+          if (q) {
+            const camposPublicos = [
+              r.codigo, r.subcontrato, r.contactoSacyr, r.material,
+              r.observaciones, r.porton, r.equipo, r.fecha, r.hora
+            ];
+            const camposAdmin = estadoApp.esAdmin
+              ? [r.responsableSub, r.telefonoSub, r.email, r.patente]
+              : [];
+            const textoBuscable = normalizarTexto([...camposPublicos, ...camposAdmin].join(' '));
+            if (!textoBuscable.includes(q)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => {
+          const cmpFecha = String(a.fecha).localeCompare(String(b.fecha));
+          if (cmpFecha !== 0) return cmpFecha;
+          const cmpHora = String(a.hora).localeCompare(String(b.hora));
+          if (cmpHora !== 0) return cmpHora;
+          return String(a.codigo).localeCompare(String(b.codigo));
+        });
+    }
+
+    function renderizarListaRegistros() {
+      const registros = obtenerRegistrosFiltrados();
+      document.getElementById('contador-lista').textContent =
+        `${registros.length} ${registros.length === 1 ? 'registro' : 'registros'}`;
+
+      const thead = document.getElementById('thead-lista-registros');
+      const tbody = document.getElementById('tbody-lista-registros');
+
+      if (estadoApp.esAdmin) {
+        thead.innerHTML = `
+          <tr>
+            <th class="px-3 py-2.5">Código</th>
+            <th class="px-3 py-2.5">Fecha / Hora</th>
+            <th class="px-3 py-2.5">Portón</th>
+            <th class="px-3 py-2.5">Medio Auxiliar</th>
+            <th class="px-3 py-2.5">Subcontrato / Responsable</th>
+            <th class="px-3 py-2.5">Contacto Sacyr</th>
+            <th class="px-3 py-2.5">Correo</th>
+            <th class="px-3 py-2.5">Patente</th>
+            <th class="px-3 py-2.5">Material</th>
+            <th class="px-3 py-2.5">Estado</th>
+            <th class="px-3 py-2.5 text-right">Acciones</th>
+          </tr>
+        `;
+      } else {
+        thead.innerHTML = `
+          <tr>
+            <th class="px-3 py-2.5">Código</th>
+            <th class="px-3 py-2.5">Fecha / Hora</th>
+            <th class="px-3 py-2.5">Portón</th>
+            <th class="px-3 py-2.5">Medio Auxiliar</th>
+            <th class="px-3 py-2.5">Subcontrato</th>
+            <th class="px-3 py-2.5">Contacto Sacyr</th>
+            <th class="px-3 py-2.5">Material</th>
+            <th class="px-3 py-2.5">Estado</th>
+            <th class="px-3 py-2.5 text-right">Acción</th>
+          </tr>
+        `;
+      }
+
+      if (registros.length === 0) {
+        const colspan = estadoApp.esAdmin ? 11 : 9;
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="${colspan}" class="px-4 py-10 text-center text-slate-400 text-sm">
+              No se encontraron reservas para los filtros seleccionados.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = registros.map((r) => {
+        const matTexto = (r.material && r.material.trim()) ? r.material.trim() : '—';
+        const patTexto = (r.patente && r.patente.trim()) ? r.patente.trim() : '—';
+
+        if (!estadoApp.esAdmin) {
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="px-3 py-2.5 font-bold text-sacyr-900 whitespace-nowrap tabular-nums">${escaparHTML(r.codigo)}</td>
+              <td class="px-3 py-2.5 whitespace-nowrap tabular-nums">
+                <div class="font-semibold text-slate-800">${escaparHTML(r.fecha)}</div>
+                <div class="text-xs text-slate-500">${escaparHTML(r.hora)}</div>
+              </td>
+              <td class="px-3 py-2.5 whitespace-nowrap font-medium text-slate-700">${escaparHTML(r.porton)}</td>
+              <td class="px-3 py-2.5 whitespace-nowrap text-slate-700">${escaparHTML(r.equipo)}</td>
+              <td class="px-3 py-2.5 font-semibold text-slate-900 max-w-[200px] truncate" title="${escaparHTML(r.subcontrato)}">${escaparHTML(r.subcontrato)}</td>
+              <td class="px-3 py-2.5 text-slate-700 whitespace-nowrap">${escaparHTML(r.contactoSacyr)}</td>
+              <td class="px-3 py-2.5 text-slate-700 max-w-[200px] truncate" title="${escaparHTML(matTexto)}">${escaparHTML(matTexto)}</td>
+              <td class="px-3 py-2.5 whitespace-nowrap">
+                <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold ${clasesEstadoBadge(r.estado)}">
+                  ${escaparHTML(r.estado)}
+                </span>
+              </td>
+              <td class="px-3 py-2.5 text-right whitespace-nowrap">
+                <button
+                  type="button"
+                  data-accion="ver-detalle"
+                  data-id="${escaparHTML(r.id)}"
+                  class="px-2.5 py-1 rounded-lg text-xs font-semibold text-sacyr-800 bg-sacyr-50 hover:bg-sacyr-100 border border-sacyr-200 transition-colors"
+                >
+                  Ver detalle
+                </button>
+              </td>
+            </tr>
+          `;
+        }
+
+        // Fila Modo Administrador
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2.5 font-bold text-sacyr-900 whitespace-nowrap tabular-nums">${escaparHTML(r.codigo)}</td>
+            <td class="px-3 py-2.5 whitespace-nowrap tabular-nums">
+              <div class="font-semibold text-slate-800">${escaparHTML(r.fecha)}</div>
+              <div class="text-xs text-slate-500">${escaparHTML(r.hora)}</div>
+            </td>
+            <td class="px-3 py-2.5 whitespace-nowrap font-medium text-slate-700">${escaparHTML(r.porton)}</td>
+            <td class="px-3 py-2.5 whitespace-nowrap text-slate-700">${escaparHTML(r.equipo)}</td>
+            <td class="px-3 py-2.5 max-w-[220px]">
+              <div class="font-semibold text-slate-900 truncate" title="${escaparHTML(r.subcontrato)}">${escaparHTML(r.subcontrato)}</div>
+              <div class="text-xs text-slate-500 truncate">${escaparHTML(r.responsableSub || '—')} · ${escaparHTML(r.telefonoSub || '—')}</div>
+            </td>
+            <td class="px-3 py-2.5 text-slate-700 whitespace-nowrap">${escaparHTML(r.contactoSacyr)}</td>
+            <td class="px-3 py-2.5 text-xs text-slate-600 max-w-[180px] truncate" title="${escaparHTML(r.email)}">${escaparHTML(r.email)}</td>
+            <td class="px-3 py-2.5 whitespace-nowrap font-mono text-xs font-semibold text-slate-700">${escaparHTML(patTexto)}</td>
+            <td class="px-3 py-2.5 text-slate-700 max-w-[180px] truncate" title="${escaparHTML(matTexto)}">${escaparHTML(matTexto)}</td>
+            <td class="px-3 py-2.5 whitespace-nowrap">
+              <select
+                data-accion="estado-rapido"
+                data-id="${escaparHTML(r.id)}"
+                aria-label="Cambiar estado de ${escaparHTML(r.codigo)}"
+                class="px-2 py-1 rounded-lg text-xs font-semibold border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-sacyr-600"
+              >
+                ${ESTADOS_PERMITIDOS.map((est) => `
+                  <option value="${escaparHTML(est)}" ${r.estado === est ? 'selected' : ''}>${escaparHTML(est)}</option>
+                `).join('')}
+              </select>
+            </td>
+            <td class="px-3 py-2.5 text-right whitespace-nowrap">
+              <div class="inline-flex items-center gap-1">
+                <button
+                  type="button"
+                  data-accion="comprobante"
+                  data-id="${escaparHTML(r.id)}"
+                  class="px-2 py-1 rounded-md text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200"
+                  title="Ver comprobante"
+                >
+                  Comprobante
+                </button>
+                <button
+                  type="button"
+                  data-accion="editar"
+                  data-id="${escaparHTML(r.id)}"
+                  class="px-2 py-1 rounded-md text-xs font-semibold text-sacyr-800 bg-sacyr-50 hover:bg-sacyr-100 border border-sacyr-200"
+                  title="Editar reserva"
+                >
+                  Editar
+                </button>
+                <button
+                  type="button"
+                  data-accion="eliminar"
+                  data-id="${escaparHTML(r.id)}"
+                  class="px-2 py-1 rounded-md text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200"
+                  title="Eliminar reserva"
+                >
+                  Eliminar
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderizarTodo() {
+      renderizarCabeceraYPermisos();
+      renderizarKPIs();
+      renderizarBarraFechas();
+      renderizarAgendaPortones();
+      renderizarDisponibilidadEquipos();
+      renderizarListaRegistros();
+    }
+
+    function cambiarVista(vista) {
+      estadoApp.vistaActual = vista;
+      const vistas = ['agenda', 'equipos', 'lista'];
+      for (const v of vistas) {
+        document.getElementById(`vista-${v}`).classList.toggle('hidden', v !== vista);
+        const tab = document.getElementById(`tab-${v}`);
+        const activo = v === vista;
+        tab.setAttribute('aria-selected', activo ? 'true' : 'false');
+        tab.className = activo
+          ? 'px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold transition-all bg-white text-sacyr-900 shadow-xs'
+          : 'px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900';
+      }
+    }
+
+    function seleccionarFecha(nuevaFecha) {
+      if (!nuevaFecha || !/^\d{4}-\d{2}-\d{2}$/.test(nuevaFecha)) return;
+      estadoApp.fechaSeleccionada = nuevaFecha;
+      actualizarHashFecha(nuevaFecha);
+      renderizarTodo();
+    }
+
+    // =========================================================
+    // MODAL A: RESERVA (ALTA PÚBLICA/ADMIN Y EDICIÓN SOLO ADMIN)
+    // =========================================================
+    function abrirModalReserva(id = null, prefill = {}) {
+      if (id && !estadoApp.esAdmin) {
+        mostrarToast('Acceso restringido: solo el Administrador Sacyr puede editar reservas existentes.', 'error');
+        return;
+      }
+
+      repoblarSelectoresDinamicos();
+      const form = document.getElementById('form-reserva');
+      form.reset();
+
+      const resIdInput = document.getElementById('res-id');
+      const titulo = document.getElementById('modal-reserva-titulo');
+      const subtitulo = document.getElementById('modal-reserva-subtitulo');
+      const btnEliminar = document.getElementById('btn-eliminar-desde-modal');
+      const selEstado = document.getElementById('res-estado');
+
+      if (id) {
+        const reg = estadoApp.reservas.find((r) => r.id === id);
+        if (!reg) {
+          mostrarToast('No se encontró la reserva solicitada.', 'error');
+          return;
+        }
+        resIdInput.value = reg.id;
+        titulo.textContent = `Editar Reserva · ${reg.codigo}`;
+        subtitulo.textContent = 'Modo Administrador Sacyr: puedes actualizar datos o estado.';
+        btnEliminar.classList.remove('hidden');
+
+        document.getElementById('res-fecha').value = reg.fecha;
+        document.getElementById('res-hora').value = reg.hora;
+        asegurarValorEnSelect(document.getElementById('res-porton'), reg.porton);
+        asegurarValorEnSelect(document.getElementById('res-equipo'), reg.equipo);
+        document.getElementById('res-subcontrato').value = reg.subcontrato || '';
+        document.getElementById('res-responsable-sub').value = reg.responsableSub || '';
+        document.getElementById('res-telefono-sub').value = reg.telefonoSub || '';
+        document.getElementById('res-contacto').value = reg.contactoSacyr || '';
+        document.getElementById('res-email').value = reg.email || '';
+        document.getElementById('res-patente').value = reg.patente || '';
+        selEstado.value = ESTADOS_PERMITIDOS.includes(reg.estado) ? reg.estado : 'Agendado';
+        selEstado.disabled = false;
+        document.getElementById('res-material').value = reg.material || '';
+        document.getElementById('res-obs').value = reg.observaciones || '';
+      } else {
+        resIdInput.value = '';
+        titulo.textContent = 'Nueva Reserva de Ingreso';
+        subtitulo.textContent = 'Completa los campos obligatorios (*) para agendar el ingreso a obra.';
+        btnEliminar.classList.add('hidden');
+
+        let fechaInicial = prefill.fecha || estadoApp.fechaSeleccionada;
+        let horaInicial = prefill.hora || HORAS_DISPONIBLES[0];
+
+        if (prefill.autoPrimerBloque24h && estadoApp.config.anticipacion24h) {
+          const primero = obtenerPrimerBloqueValido24h();
+          fechaInicial = primero.fecha;
+          horaInicial = primero.hora;
+        } else if (!prefill.fecha && !prefill.hora && estadoApp.config.anticipacion24h && esBloqueMenor24h(fechaInicial, horaInicial)) {
+          const primero = obtenerPrimerBloqueValido24h();
+          fechaInicial = primero.fecha;
+          horaInicial = primero.hora;
+        }
+
+        document.getElementById('res-fecha').value = fechaInicial;
+        document.getElementById('res-hora').value = HORAS_DISPONIBLES.includes(horaInicial) ? horaInicial : HORAS_DISPONIBLES[0];
+        document.getElementById('res-porton').value = prefill.porton || estadoApp.config.portones[0] || '';
+        document.getElementById('res-equipo').value = prefill.equipo || estadoApp.config.equipos[0] || '';
+
+        selEstado.value = 'Agendado';
+        // En Modo Público: estado forzado a Agendado en solo lectura
+        selEstado.disabled = !estadoApp.esAdmin;
+      }
+
+      actualizarValidacionEnTiempoReal();
+      document.getElementById('modal-reserva').classList.remove('hidden');
+    }
+
+    function asegurarValorEnSelect(selectEl, valor) {
+      if (!valor) return;
+      const existe = Array.from(selectEl.options).some((opt) => opt.value === valor);
+      if (!existe) {
+        const opt = document.createElement('option');
+        opt.value = valor;
+        opt.textContent = valor;
+        selectEl.appendChild(opt);
+      }
+      selectEl.value = valor;
+    }
+
+    function cerrarModalReserva() {
+      document.getElementById('modal-reserva').classList.add('hidden');
+    }
+
+    function construirCandidataDesdeFormulario() {
+      const idVal = document.getElementById('res-id').value.trim();
+      return {
+        id: idVal || null,
+        fecha: document.getElementById('res-fecha').value,
+        hora: document.getElementById('res-hora').value,
+        porton: document.getElementById('res-porton').value,
+        equipo: document.getElementById('res-equipo').value,
+        estado: estadoApp.esAdmin ? document.getElementById('res-estado').value : 'Agendado'
+      };
+    }
+
+    function actualizarValidacionEnTiempoReal() {
+      const candidata = construirCandidataDesdeFormulario();
+      const resultado = evaluarConflicto(candidata);
+      const banner = document.getElementById('reserva-banner-validacion');
+      const btnGuardar = document.getElementById('btn-guardar-reserva');
+
+      if (resultado.errores.length > 0) {
+        banner.className = 'rounded-xl p-3 text-xs sm:text-sm border bg-rose-50 border-rose-200 text-rose-800 space-y-1';
+        banner.innerHTML = `
+          <div class="font-bold">No se puede guardar esta reserva:</div>
+          <ul class="list-disc pl-5 space-y-0.5">
+            ${resultado.errores.map((e) => `<li>${escaparHTML(e)}</li>`).join('')}
+          </ul>
+        `;
+        btnGuardar.disabled = true;
+      } else if (resultado.avisos.length > 0) {
+        banner.className = 'rounded-xl p-3 text-xs sm:text-sm border bg-sky-50 border-sky-200 text-sky-900 space-y-1';
+        banner.innerHTML = `
+          <div class="font-bold">Aviso operativo (permitido):</div>
+          <ul class="list-disc pl-5 space-y-0.5">
+            ${resultado.avisos.map((a) => `<li>${escaparHTML(a)}</li>`).join('')}
+          </ul>
+        `;
+        btnGuardar.disabled = estadoApp.guardando;
+      } else {
+        banner.className = 'hidden';
+        banner.innerHTML = '';
+        btnGuardar.disabled = estadoApp.guardando;
+      }
+      return resultado;
+    }
+
+    async function guardarReserva(ev) {
+      ev.preventDefault();
+      if (estadoApp.guardando) return;
+
+      const idExistente = document.getElementById('res-id').value.trim();
+      if (idExistente && !estadoApp.esAdmin) {
+        mostrarToast('Acceso restringido: no tienes permisos para modificar registros existentes.', 'error');
+        return;
+      }
+
+      const fecha = document.getElementById('res-fecha').value.trim();
+      const hora = document.getElementById('res-hora').value.trim();
+      const porton = document.getElementById('res-porton').value.trim();
+      const equipo = document.getElementById('res-equipo').value.trim();
+      const subcontrato = document.getElementById('res-subcontrato').value.trim();
+      const responsableSub = document.getElementById('res-responsable-sub').value.trim();
+      const telefonoSub = document.getElementById('res-telefono-sub').value.trim();
+      const contactoSacyr = document.getElementById('res-contacto').value.trim();
+      const email = document.getElementById('res-email').value.trim();
+      const patente = document.getElementById('res-patente').value.trim().toUpperCase();
+      const estado = estadoApp.esAdmin ? document.getElementById('res-estado').value : 'Agendado';
+      const material = document.getElementById('res-material').value.trim();
+      const observaciones = document.getElementById('res-obs').value.trim();
+
+      // Regla 4 — Validación de campos obligatorios
+      if (!fecha || !hora || !porton || !equipo) {
+        mostrarToast('Selecciona fecha, bloque horario, portón y medio auxiliar.', 'warning');
+        return;
+      }
+      if (!subcontrato || !responsableSub || !telefonoSub || !contactoSacyr || !email) {
+        mostrarToast('Completa todos los campos obligatorios marcados con *.', 'warning');
+        return;
+      }
+      if (!validarFormatoEmail(email)) {
+        mostrarToast('Ingresa un correo electrónico con formato válido.', 'warning');
+        document.getElementById('res-email').focus();
+        return;
+      }
+
+      const evaluacion = actualizarValidacionEnTiempoReal();
+      if (evaluacion.bloqueado) {
+        mostrarToast(evaluacion.errores[0], 'error');
+        return;
+      }
+
+      const reservasPrevias = clonarObjeto(estadoApp.reservas);
+      const reservaAnterior = idExistente
+        ? reservasPrevias.find((r) => r.id === idExistente) || null
+        : null;
+
+      const nuevaReserva = {
+        id: idExistente || `res-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
+        codigo: reservaAnterior ? reservaAnterior.codigo : generarCodigoUnico(reservasPrevias),
+        fecha,
+        hora,
+        porton,
+        equipo,
+        subcontrato,
+        responsableSub,
+        telefonoSub,
+        contactoSacyr,
+        email,
+        patente,
+        estado,
+        material,
+        observaciones
+      };
+
+      const nuevasReservas = idExistente
+        ? reservasPrevias.map((r) => (r.id === idExistente ? nuevaReserva : r))
+        : [...reservasPrevias, nuevaReserva];
+
+      const btnGuardar = document.getElementById('btn-guardar-reserva');
+      const textoPrevioBtn = btnGuardar.textContent;
+      estadoApp.guardando = true;
+      btnGuardar.disabled = true;
+      btnGuardar.textContent = 'Guardando...';
+
+      try {
+        estadoApp.reservas = nuevasReservas;
+        await window.__persistencia.guardarReserva(nuevaReserva, reservaAnterior, nuevasReservas);
+
+        estadoApp.fechaSeleccionada = nuevaReserva.fecha;
+        actualizarHashFecha(nuevaReserva.fecha);
+        renderizarTodo();
+        cerrarModalReserva();
+
+        if (!idExistente) {
+          mostrarToast(`Reserva ${nuevaReserva.codigo} creada correctamente.`, 'success');
+          abrirModalComprobante(nuevaReserva, true);
+        } else {
+          mostrarToast(`Reserva ${nuevaReserva.codigo} actualizada.`, 'success');
+        }
+      } catch (err) {
+        // Rollback en memoria ante error o permission-denied
+        estadoApp.reservas = reservasPrevias;
+        renderizarTodo();
+        actualizarEstadoPersistenciaUI('error', 'Error al guardar');
+        mostrarToast(window.__persistencia.traducirError(err), 'error');
+      } finally {
+        estadoApp.guardando = false;
+        btnGuardar.textContent = textoPrevioBtn;
+        actualizarValidacionEnTiempoReal();
+      }
+    }
+
+    // =========================================================
+    // CAMBIO RÁPIDO DE ESTADO (SOLO MODO ADMIN)
+    // =========================================================
+    async function cambiarEstadoRapido(id, nuevoEstado) {
+      if (!estadoApp.esAdmin) {
+        mostrarToast('Acceso restringido: requiere sesión de Administrador Sacyr.', 'error');
+        renderizarListaRegistros();
+        return;
+      }
+      if (!ESTADOS_PERMITIDOS.includes(nuevoEstado)) return;
+
+      const reservasPrevias = clonarObjeto(estadoApp.reservas);
+      const original = reservasPrevias.find((r) => r.id === id);
+      if (!original || original.estado === nuevoEstado) return;
+
+      const candidata = { ...original, estado: nuevoEstado };
+      const evaluacion = evaluarConflicto(candidata, reservasPrevias, estadoApp.config);
+      if (evaluacion.bloqueado) {
+        mostrarToast(evaluacion.errores[0], 'error');
+        renderizarListaRegistros();
+        return;
+      }
+
+      const nuevasReservas = reservasPrevias.map((r) => (r.id === id ? candidata : r));
+
+      try {
+        estadoApp.reservas = nuevasReservas;
+        renderizarTodo();
+        await window.__persistencia.guardarReserva(candidata, original, nuevasReservas);
+        mostrarToast(`Estado de ${original.codigo} cambiado a «${nuevoEstado}».`, 'success');
+      } catch (err) {
+        estadoApp.reservas = reservasPrevias;
+        renderizarTodo();
+        actualizarEstadoPersistenciaUI('error', 'Error al guardar');
+        mostrarToast(window.__persistencia.traducirError(err), 'error');
+      }
+    }
+
+    // =========================================================
+    // MODAL F: CONFIRMAR ELIMINACIÓN (SOLO MODO ADMIN)
+    // =========================================================
+    function abrirModalConfirmarEliminacion(id) {
+      if (!estadoApp.esAdmin) {
+        mostrarToast('Acceso restringido: solo el Administrador Sacyr puede eliminar registros.', 'error');
+        return;
+      }
+      const reg = estadoApp.reservas.find((r) => r.id === id);
+      if (!reg) return;
+      estadoApp.idPendienteEliminar = id;
+      document.getElementById('modal-confirmar-mensaje').textContent =
+        `¿Seguro que deseas eliminar la reserva ${reg.codigo} (${reg.subcontrato}, ${reg.fecha} ${reg.hora})? Esta acción liberará el bloque y no se puede deshacer.`;
+      document.getElementById('modal-confirmar').classList.remove('hidden');
+    }
+
+    function cerrarModalConfirmar() {
+      estadoApp.idPendienteEliminar = null;
+      document.getElementById('modal-confirmar').classList.add('hidden');
+    }
+
+    async function confirmarEliminacion() {
+      if (!estadoApp.esAdmin) {
+        mostrarToast('Acceso restringido: requiere sesión de Administrador Sacyr.', 'error');
+        cerrarModalConfirmar();
+        return;
+      }
+      const id = estadoApp.idPendienteEliminar;
+      if (!id) return;
+
+      const reservasPrevias = clonarObjeto(estadoApp.reservas);
+      const objetivo = reservasPrevias.find((r) => r.id === id);
+      if (!objetivo) {
+        cerrarModalConfirmar();
+        return;
+      }
+
+      const btn = document.getElementById('btn-confirmar-eliminar');
+      btn.disabled = true;
+      btn.textContent = 'Eliminando...';
+
+      const nuevasReservas = reservasPrevias.filter((r) => r.id !== id);
+      try {
+        estadoApp.reservas = nuevasReservas;
+        await window.__persistencia.eliminarReserva(objetivo, nuevasReservas);
+        cerrarModalConfirmar();
+        cerrarModalReserva();
+        renderizarTodo();
+        mostrarToast(`Reserva ${objetivo.codigo} eliminada.`, 'success');
+      } catch (err) {
+        estadoApp.reservas = reservasPrevias;
+        renderizarTodo();
+        actualizarEstadoPersistenciaUI('error', 'Error al guardar');
+        mostrarToast(window.__persistencia.traducirError(err), 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Sí, eliminar';
+      }
+    }
+
+    // =========================================================
+    // MODAL B: COMPROBANTE DE CONFIRMACIÓN + EMAILJS + MAILTO
+    // =========================================================
+    function construirTextoComprobante(r) {
+      const pat = (r.patente && r.patente.trim()) ? r.patente.trim() : '—';
+      const mat = (r.material && r.material.trim()) ? r.material.trim() : '—';
+      const obs = (r.observaciones && r.observaciones.trim()) ? r.observaciones.trim() : '—';
+      return [
+        'COMPROBANTE DE RESERVA — CONTROL DE INGRESO DE CAMIONES A OBRA (SACYR)',
+        '======================================================================',
+        `Código: ${r.codigo}`,
+        `Estado: ${r.estado}`,
+        `Fecha: ${r.fecha} (${formatearFechaLegibleCL(r.fecha)})`,
+        `Bloque Horario: ${r.hora} – ${calcularHoraFin(r.hora)}`,
+        `Portón / Entrada: ${r.porton}`,
+        `Medio Auxiliar: ${r.equipo}`,
+        `Subcontrato: ${r.subcontrato}`,
+        `Responsable Empresa: ${r.responsableSub}`,
+        `Teléfono de Contacto: ${r.telefonoSub}`,
+        `Contacto Responsable Sacyr: ${r.contactoSacyr}`,
+        `Correo Confirmación: ${r.email}`,
+        `Patente: ${pat}`,
+        `Material: ${mat}`,
+        `Observaciones: ${obs}`
+      ].join('\n');
+    }
+
+    async function abrirModalComprobante(reserva, enviarAutomatico = false) {
+      if (!reserva) return;
+      estadoApp.comprobanteActual = reserva;
+
+      document.getElementById('comp-codigo').textContent = reserva.codigo;
+      const badgeEst = document.getElementById('comp-estado-badge');
+      badgeEst.textContent = reserva.estado;
+      badgeEst.className = `px-3 py-1 rounded-full text-xs font-bold ${clasesEstadoBadge(reserva.estado)}`;
+
+      const pat = (reserva.patente && reserva.patente.trim()) ? reserva.patente.trim() : '—';
+      const mat = (reserva.material && reserva.material.trim()) ? reserva.material.trim() : '—';
+      const obs = (reserva.observaciones && reserva.observaciones.trim()) ? reserva.observaciones.trim() : '—';
+
+      const filas = [
+        ['Fecha', `${reserva.fecha} (${formatearFechaCortaCL(reserva.fecha)})`],
+        ['Bloque Horario', `${reserva.hora} – ${calcularHoraFin(reserva.hora)}`],
+        ['Portón / Entrada', reserva.porton],
+        ['Medio Auxiliar', reserva.equipo],
+        ['Subcontrato', reserva.subcontrato],
+        ['Responsable Empresa', reserva.responsableSub],
+        ['Teléfono Contacto', reserva.telefonoSub],
+        ['Contacto Sacyr', reserva.contactoSacyr],
+        ['Correo Confirmación', reserva.email],
+        ['Patente', pat],
+        ['Material', mat],
+        ['Observaciones', obs]
+      ];
+
+      document.getElementById('comp-resumen').innerHTML = filas.map(([etiqueta, valor], idx) => {
+        const anchoCompleto = idx >= 10 ? 'sm:col-span-2' : '';
+        return `
+          <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-200/80 ${anchoCompleto}">
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">${escaparHTML(etiqueta)}</div>
+            <div class="text-sm font-semibold text-slate-900 mt-0.5 break-words">${escaparHTML(valor)}</div>
+          </div>
+        `;
+      }).join('');
+
+      const textoPlano = construirTextoComprobante(reserva);
+      const asunto = encodeURIComponent(`Comprobante Ingreso Camión ${reserva.codigo} — ${reserva.fecha} ${reserva.hora}`);
+      const cuerpo = encodeURIComponent(textoPlano);
+      const linkMailto = document.getElementById('btn-comprobante-mailto');
+      linkMailto.href = `mailto:${encodeURIComponent(reserva.email)}?subject=${asunto}&body=${cuerpo}`;
+
+      const statusBox = document.getElementById('comp-email-status');
+      const cfgEmail = estadoApp.config.emailjs || {};
+      const emailjsListo = Boolean(
+        cfgEmail.activo && cfgEmail.publicKey && cfgEmail.serviceId && cfgEmail.templateId && window.emailjs
+      );
+
+      document.getElementById('modal-comprobante').classList.remove('hidden');
+
+      if (enviarAutomatico && emailjsListo) {
+        statusBox.className = 'rounded-xl p-3 text-xs sm:text-sm border bg-sky-50 border-sky-200 text-sky-900';
+        statusBox.textContent = `Enviando correo de confirmación a ${reserva.email} vía EmailJS...`;
+        try {
+          window.emailjs.init({ publicKey: cfgEmail.publicKey });
+          await window.emailjs.send(cfgEmail.serviceId, cfgEmail.templateId, {
+            codigo: reserva.codigo,
+            to_email: reserva.email,
+            fecha: reserva.fecha,
+            hora: reserva.hora,
+            porton: reserva.porton,
+            equipo: reserva.equipo,
+            subcontrato: reserva.subcontrato,
+            responsable_sub: reserva.responsableSub,
+            telefono_sub: reserva.telefonoSub,
+            contacto_sacyr: reserva.contactoSacyr,
+            patente: pat,
+            estado: reserva.estado,
+            material: mat,
+            observaciones: obs
+          });
+          statusBox.className = 'rounded-xl p-3 text-xs sm:text-sm border bg-emerald-50 border-emerald-200 text-emerald-900';
+          statusBox.textContent = `Enviado: el comprobante fue despachado automáticamente a ${reserva.email}.`;
+        } catch (err) {
+          console.error('Error EmailJS:', err);
+          statusBox.className = 'rounded-xl p-3 text-xs sm:text-sm border bg-amber-50 border-amber-200 text-amber-900';
+          statusBox.textContent = 'Error al enviar automáticamente vía EmailJS. Usa «Enviar por mi cliente de correo» o «Copiar comprobante» como respaldo.';
+        }
+      } else {
+        statusBox.className = 'rounded-xl p-3 text-xs sm:text-sm border bg-slate-50 border-slate-200 text-slate-700';
+        statusBox.textContent = 'Modo respaldo de correo: puedes copiar este comprobante al portapapeles o abrirlo directamente en tu cliente de correo.';
+      }
+    }
+
+    function cerrarModalComprobante() {
+      document.getElementById('modal-comprobante').classList.add('hidden');
+      estadoApp.comprobanteActual = null;
+    }
+
+    // =========================================================
+    // MODAL C: DETALLE SOLO LECTURA (MODO PÚBLICO)
+    // =========================================================
+    function abrirModalDetalleLectura(id) {
+      const r = estadoApp.reservas.find((x) => x.id === id);
+      if (!r) return;
+
+      const mat = (r.material && r.material.trim()) ? r.material.trim() : '—';
+      const obs = (r.observaciones && r.observaciones.trim()) ? r.observaciones.trim() : '—';
+
+      // Oculta deliberadamente email, telefonoSub y responsableSub de terceros
+      const campos = [
+        ['Código', r.codigo],
+        ['Estado', r.estado],
+        ['Fecha', `${r.fecha} (${formatearFechaCortaCL(r.fecha)})`],
+        ['Bloque Horario', `${r.hora} – ${calcularHoraFin(r.hora)}`],
+        ['Portón / Entrada', r.porton],
+        ['Medio Auxiliar', r.equipo],
+        ['Subcontrato', r.subcontrato],
+        ['Contacto Sacyr', r.contactoSacyr],
+        ['Material', mat],
+        ['Observaciones', obs]
+      ];
+
+      document.getElementById('detalle-lectura-contenido').innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          ${campos.map(([lbl, val], i) => `
+            <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-200/80 ${i >= 8 ? 'sm:col-span-2' : ''}">
+              <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">${escaparHTML(lbl)}</div>
+              <div class="text-sm font-semibold text-slate-900 mt-0.5 break-words">
+                ${lbl === 'Estado'
+                  ? `<span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold ${clasesEstadoBadge(val)}">${escaparHTML(val)}</span>`
+                  : escaparHTML(val)}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+      document.getElementById('modal-detalle-lectura').classList.remove('hidden');
+    }
+
+    function cerrarModalDetalleLectura() {
+      document.getElementById('modal-detalle-lectura').classList.add('hidden');
+    }
+
+    // =========================================================
+    // MODAL D: ACCESO ADMINISTRADOR SACYR
+    // =========================================================
+    function abrirModalAdminLogin() {
+      const form = document.getElementById('form-admin-login');
+      form.reset();
+      const errBox = document.getElementById('admin-login-error');
+      errBox.classList.add('hidden');
+      errBox.textContent = '';
+
+      const esNube = window.__persistencia.esModoNube();
+      document.getElementById('bloque-admin-local-preview').classList.toggle('hidden', esNube);
+      document.getElementById('modal-admin-login').classList.remove('hidden');
+    }
+
+    function cerrarModalAdminLogin() {
+      document.getElementById('modal-admin-login').classList.add('hidden');
+    }
+
+    async function manejarSubmitAdminLogin(ev) {
+      ev.preventDefault();
+      const email = document.getElementById('admin-email').value.trim();
+      const password = document.getElementById('admin-password').value;
+      const errBox = document.getElementById('admin-login-error');
+      const btn = document.getElementById('btn-submit-admin-login');
+
+      if (!email || !password) {
+        errBox.textContent = 'Ingresa tu correo electrónico y contraseña de Administrador Sacyr.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      errBox.classList.add('hidden');
+      btn.disabled = true;
+      btn.textContent = 'Verificando...';
+
+      try {
+        await window.__persistencia.loginAdmin(email, password);
+        cerrarModalAdminLogin();
+        mostrarToast('Sesión de Administrador Sacyr iniciada correctamente.', 'success');
+      } catch (err) {
+        errBox.textContent = window.__persistencia.traducirError(err);
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Iniciar sesión';
+      }
+    }
+
+    async function manejarSalirAdmin() {
+      try {
+        await window.__persistencia.logoutAdmin();
+        cerrarModalConfig();
+        cerrarModalReserva();
+        cerrarModalConfirmar();
+        mostrarToast('Sesión cerrada. Volviste al modo público (solo lectura y alta).', 'info');
+      } catch (err) {
+        mostrarToast(window.__persistencia.traducirError(err), 'error');
+      }
+    }
+
+    // =========================================================
+    // MODAL E: CONFIGURACIÓN (SOLO MODO ADMIN)
+    // =========================================================
+    function abrirModalConfig() {
+      if (!estadoApp.esAdmin) {
+        mostrarToast('Acceso restringido: requiere sesión de Administrador Sacyr.', 'error');
+        return;
+      }
+      const cfg = estadoApp.config;
+      document.getElementById('cfg-porton-estricto').checked = Boolean(cfg.portonEstricto);
+      document.getElementById('cfg-anticipacion-24h').checked = Boolean(cfg.anticipacion24h);
+      document.getElementById('cfg-portones').value = (cfg.portones || []).join(', ');
+      document.getElementById('cfg-equipos').value = (cfg.equipos || []).join(', ');
+      document.getElementById('cfg-emailjs-activo').checked = Boolean(cfg.emailjs?.activo);
+      document.getElementById('cfg-emailjs-public').value = cfg.emailjs?.publicKey || '';
+      document.getElementById('cfg-emailjs-service').value = cfg.emailjs?.serviceId || '';
+      document.getElementById('cfg-emailjs-template').value = cfg.emailjs?.templateId || '';
+
+      document.getElementById('modal-config').classList.remove('hidden');
+    }
+
+    function cerrarModalConfig() {
+      document.getElementById('modal-config').classList.add('hidden');
+    }
+
+    function parsearListaComas(str) {
+      return Array.from(
+        new Set(
+          String(str || '')
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        )
+      );
+    }
+
+    async function guardarConfig(ev) {
+      ev.preventDefault();
+      if (!estadoApp.esAdmin) {
+        mostrarToast('Acceso restringido: solo el Administrador Sacyr puede modificar la configuración.', 'error');
+        return;
+      }
+
+      const portones = parsearListaComas(document.getElementById('cfg-portones').value);
+      const equipos = parsearListaComas(document.getElementById('cfg-equipos').value);
+
+      if (portones.length === 0) {
+        mostrarToast('Debes ingresar al menos 1 portón.', 'warning');
+        return;
+      }
+      if (equipos.length === 0) {
+        mostrarToast('Debes ingresar al menos 1 medio auxiliar / equipo.', 'warning');
+        return;
+      }
+
+      const configPrevia = clonarObjeto(estadoApp.config);
+      const nuevaConfig = {
+        portonEstricto: document.getElementById('cfg-porton-estricto').checked,
+        anticipacion24h: document.getElementById('cfg-anticipacion-24h').checked,
+        portones,
+        equipos,
+        emailjs: {
+          activo: document.getElementById('cfg-emailjs-activo').checked,
+          publicKey: document.getElementById('cfg-emailjs-public').value.trim(),
+          serviceId: document.getElementById('cfg-emailjs-service').value.trim(),
+          templateId: document.getElementById('cfg-emailjs-template').value.trim()
+        },
+        demoInicializado: Boolean(configPrevia.demoInicializado)
+      };
+
+      const btn = document.getElementById('btn-guardar-config');
+      btn.disabled = true;
+      btn.textContent = 'Guardando...';
+
+      try {
+        estadoApp.config = nuevaConfig;
+        await window.__persistencia.guardarConfig(nuevaConfig);
+        repoblarSelectoresDinamicos();
+        renderizarTodo();
+        cerrarModalConfig();
+        mostrarToast('Configuración actualizada correctamente.', 'success');
+      } catch (err) {
+        estadoApp.config = configPrevia;
+        repoblarSelectoresDinamicos();
+        renderizarTodo();
+        actualizarEstadoPersistenciaUI('error', 'Error al guardar');
+        mostrarToast(window.__persistencia.traducirError(err), 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Guardar Configuración';
+      }
+    }
+
+    async function alternarPortonEstricto() {
+      if (!estadoApp.esAdmin) {
+        mostrarToast('Acceso restringido: solo el Administrador Sacyr puede cambiar la regla de portón.', 'error');
+        return;
+      }
+      const configPrevia = clonarObjeto(estadoApp.config);
+      const nuevaConfig = { ...configPrevia, portonEstricto: !configPrevia.portonEstricto };
+      try {
+        estadoApp.config = nuevaConfig;
+        renderizarTodo();
+        await window.__persistencia.guardarConfig(nuevaConfig);
+        mostrarToast(
+          nuevaConfig.portonEstricto
+            ? 'Regla activada: Portón estricto (1 camión por portón y bloque).'
+            : 'Regla activada: Portón compartible (se permite compartir portón con distinto equipo).',
+          'info'
+        );
+      } catch (err) {
+        estadoApp.config = configPrevia;
+        renderizarTodo();
+        actualizarEstadoPersistenciaUI('error', 'Error al guardar');
+        mostrarToast(window.__persistencia.traducirError(err), 'error');
+      }
+    }
+
+    async function restaurarDemo() {
+      if (!estadoApp.esAdmin) {
+        mostrarToast('Acceso restringido: solo el Administrador Sacyr puede restaurar datos demo.', 'error');
+        return;
+      }
+      const reservasPrevias = clonarObjeto(estadoApp.reservas);
+      const configPrevia = clonarObjeto(estadoApp.config);
+      const demo = crearDatosDemo();
+
+      const btn = document.getElementById('btn-restaurar-demo');
+      btn.disabled = true;
+
+      try {
+        estadoApp.reservas = demo;
+        estadoApp.config = { ...configPrevia, demoInicializado: true };
+        await window.__persistencia.restaurarDemo(demo, estadoApp.config);
+        estadoApp.fechaSeleccionada = obtenerFechaHoyLocal();
+        actualizarHashFecha(estadoApp.fechaSeleccionada);
+        renderizarTodo();
+        cerrarModalConfig();
+        mostrarToast('Datos de demostración restaurados para hoy (14:00).', 'success');
+      } catch (err) {
+        estadoApp.reservas = reservasPrevias;
+        estadoApp.config = configPrevia;
+        renderizarTodo();
+        actualizarEstadoPersistenciaUI('error', 'Error al guardar');
+        mostrarToast(window.__persistencia.traducirError(err), 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // =========================================================
+    // EXPORTAR CSV UTF-8 CON BOM (SOLO MODO ADMIN)
+    // =========================================================
+    function escaparCampoCSV(valor) {
+      const texto = String(valor ?? '');
+      return `"${texto.replace(/"/g, '""')}"`;
+    }
+
+    function exportarCSV() {
+      if (!estadoApp.esAdmin) {
+        mostrarToast('Acceso restringido: solo el Administrador Sacyr puede exportar la base CSV.', 'error');
+        return;
+      }
+
+      const encabezados = [
+        'Código', 'Fecha', 'Hora', 'Portón', 'Medio Auxiliar',
+        'Subcontrato', 'Responsable Empresa', 'Teléfono Contacto',
+        'Contacto Sacyr', 'Correo Confirmación', 'Patente',
+        'Estado', 'Material', 'Observaciones'
+      ];
+
+      const filas = estadoApp.reservas
+        .slice()
+        .sort((a, b) => `${a.fecha} ${a.hora}`.localeCompare(`${b.fecha} ${b.hora}`))
+        .map((r) => [
+          r.codigo || '',
+          r.fecha || '',
+          r.hora || '',
+          r.porton || '',
+          r.equipo || '',
+          r.subcontrato || '',
+          r.responsableSub || '',
+          r.telefonoSub || '',
+          r.contactoSacyr || '',
+          r.email || '',
+          (r.patente && r.patente.trim()) ? r.patente.trim() : '—',
+          r.estado || '',
+          r.material || '',
+          r.observaciones || ''
+        ]);
+
+      const lineas = [
+        encabezados.map(escaparCampoCSV).join(','),
+        ...filas.map((fila) => fila.map(escaparCampoCSV).join(','))
+      ];
+
+      const contenidoCSV = '\uFEFF' + lineas.join('\r\n');
+      const blob = new Blob([contenidoCSV], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `agenda-camiones-sacyr-${obtenerFechaHoyLocal()}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+      mostrarToast(`Archivo CSV exportado (${filas.length} registros).`, 'success');
+    }
+
+    // =========================================================
+    // REGISTRO DE EVENTOS DOM (DELEGACIÓN SEGURA)
+    // =========================================================
+    function enlazarEventos() {
+      // Cabecera
+      document.getElementById('btn-agregar-camion').addEventListener('click', () => {
+        abrirModalReserva(null, { autoPrimerBloque24h: true });
+      });
+
+      document.getElementById('badge-porton').addEventListener('click', () => {
+        if (estadoApp.esAdmin) alternarPortonEstricto();
+      });
+
+      document.getElementById('btn-config').addEventListener('click', abrirModalConfig);
+      document.getElementById('btn-exportar-csv').addEventListener('click', exportarCSV);
+      document.getElementById('btn-acceso-admin').addEventListener('click', () => {
+        if (estadoApp.esAdmin) {
+          manejarSalirAdmin();
+        } else {
+          abrirModalAdminLogin();
+        }
+      });
+
+      // Navegación de fechas
+      document.getElementById('btn-dia-anterior').addEventListener('click', () => {
+        seleccionarFecha(sumarDias(estadoApp.fechaSeleccionada, -1));
+      });
+      document.getElementById('btn-hoy').addEventListener('click', () => {
+        seleccionarFecha(obtenerFechaHoyLocal());
+      });
+      document.getElementById('btn-dia-siguiente').addEventListener('click', () => {
+        seleccionarFecha(sumarDias(estadoApp.fechaSeleccionada, 1));
+      });
+      document.getElementById('fecha-selector').addEventListener('change', (ev) => {
+        if (ev.target.value) seleccionarFecha(ev.target.value);
+      });
+
+      document.getElementById('barra-fechas-reservas').addEventListener('click', (ev) => {
+        const pill = ev.target.closest('[data-fecha-pill]');
+        if (pill) seleccionarFecha(pill.dataset.fechaPill);
+      });
+
+      // Pestañas
+      document.getElementById('tab-agenda').addEventListener('click', () => cambiarVista('agenda'));
+      document.getElementById('tab-equipos').addEventListener('click', () => cambiarVista('equipos'));
+      document.getElementById('tab-lista').addEventListener('click', () => cambiarVista('lista'));
+
+      // Delegación: Agenda por Portones
+      document.getElementById('tbody-agenda-portones').addEventListener('click', (ev) => {
+        const btn = ev.target.closest('button[data-accion]');
+        if (!btn) return;
+        const accion = btn.dataset.accion;
+        if (accion === 'nuevo-bloque') {
+          abrirModalReserva(null, {
+            fecha: estadoApp.fechaSeleccionada,
+            hora: btn.dataset.hora,
+            porton: btn.dataset.porton
+          });
+        } else if (accion === 'abrir-reserva') {
+          if (estadoApp.esAdmin) {
+            abrirModalReserva(btn.dataset.id);
+          } else {
+            abrirModalDetalleLectura(btn.dataset.id);
+          }
+        }
+      });
+
+      // Delegación: Disponibilidad de Equipos
+      document.getElementById('tbody-equipos').addEventListener('click', (ev) => {
+        const btn = ev.target.closest('button[data-accion]');
+        if (!btn) return;
+        const accion = btn.dataset.accion;
+        if (accion === 'nuevo-equipo') {
+          abrirModalReserva(null, {
+            fecha: estadoApp.fechaSeleccionada,
+            hora: btn.dataset.hora,
+            equipo: btn.dataset.equipo
+          });
+        } else if (accion === 'abrir-reserva') {
+          if (estadoApp.esAdmin) {
+            abrirModalReserva(btn.dataset.id);
+          } else {
+            abrirModalDetalleLectura(btn.dataset.id);
+          }
+        }
+      });
+
+      // Filtros de Lista de Registros
+      ['filtro-busqueda', 'filtro-estado', 'filtro-porton', 'filtro-equipo', 'filtro-todas-fechas'].forEach((id) => {
+        const el = document.getElementById(id);
+        el.addEventListener(id === 'filtro-busqueda' ? 'input' : 'change', renderizarListaRegistros);
+      });
+
+      document.getElementById('btn-limpiar-filtros').addEventListener('click', () => {
+        document.getElementById('filtro-busqueda').value = '';
+        document.getElementById('filtro-estado').value = '';
+        document.getElementById('filtro-porton').value = '';
+        document.getElementById('filtro-equipo').value = '';
+        document.getElementById('filtro-todas-fechas').checked = false;
+        renderizarListaRegistros();
+      });
+
+      // Delegación: Lista de Registros
+      document.getElementById('tbody-lista-registros').addEventListener('click', (ev) => {
+        const btn = ev.target.closest('button[data-accion]');
+        if (!btn) return;
+        const { accion, id } = btn.dataset;
+        if (accion === 'ver-detalle') {
+          abrirModalDetalleLectura(id);
+        } else if (accion === 'comprobante') {
+          if (!estadoApp.esAdmin) {
+            mostrarToast('Acceso restringido: requiere sesión de Administrador Sacyr.', 'error');
+            return;
+          }
+          const reg = estadoApp.reservas.find((r) => r.id === id);
+          if (reg) abrirModalComprobante(reg, false);
+        } else if (accion === 'editar') {
+          abrirModalReserva(id);
+        } else if (accion === 'eliminar') {
+          abrirModalConfirmarEliminacion(id);
+        }
+      });
+
+      document.getElementById('tbody-lista-registros').addEventListener('change', (ev) => {
+        const sel = ev.target.closest('select[data-accion="estado-rapido"]');
+        if (!sel) return;
+        cambiarEstadoRapido(sel.dataset.id, sel.value);
+      });
+
+      // Modal Reserva
+      document.getElementById('btn-cerrar-modal-reserva').addEventListener('click', cerrarModalReserva);
+      document.getElementById('btn-cancelar-reserva').addEventListener('click', cerrarModalReserva);
+      document.getElementById('form-reserva').addEventListener('submit', guardarReserva);
+      document.getElementById('btn-eliminar-desde-modal').addEventListener('click', () => {
+        const id = document.getElementById('res-id').value;
+        if (id) abrirModalConfirmarEliminacion(id);
+      });
+
+      ['res-fecha', 'res-hora', 'res-porton', 'res-equipo', 'res-estado'].forEach((id) => {
+        document.getElementById(id).addEventListener('change', actualizarValidacionEnTiempoReal);
+      });
+
+      document.getElementById('res-patente').addEventListener('input', (ev) => {
+        const pos = ev.target.selectionStart;
+        ev.target.value = ev.target.value.toUpperCase();
+        try { ev.target.setSelectionRange(pos, pos); } catch (_e) {}
+      });
+
+      // Modal Comprobante
+      document.getElementById('btn-cerrar-comprobante').addEventListener('click', cerrarModalComprobante);
+      document.getElementById('btn-cerrar-comprobante-pie').addEventListener('click', cerrarModalComprobante);
+      document.getElementById('btn-comprobante-copiar').addEventListener('click', async () => {
+        if (!estadoApp.comprobanteActual) return;
+        const ok = await copiarTextoPortapapeles(construirTextoComprobante(estadoApp.comprobanteActual));
+        if (ok) {
+          mostrarToast('Comprobante copiado al portapapeles.', 'success');
+        } else {
+          mostrarToast('No fue posible copiar automáticamente. Selecciona el texto manualmente.', 'warning');
+        }
+      });
+
+      // Modal Detalle Lectura
+      document.getElementById('btn-cerrar-detalle-x').addEventListener('click', cerrarModalDetalleLectura);
+      document.getElementById('btn-cerrar-detalle').addEventListener('click', cerrarModalDetalleLectura);
+
+      // Modal Admin Login
+      document.getElementById('btn-cerrar-admin-login').addEventListener('click', cerrarModalAdminLogin);
+      document.getElementById('btn-cancelar-admin-login').addEventListener('click', cerrarModalAdminLogin);
+      document.getElementById('form-admin-login').addEventListener('submit', manejarSubmitAdminLogin);
+      document.getElementById('btn-activar-admin-local').addEventListener('click', () => {
+        try {
+          window.__persistencia.activarAdminLocalPreview();
+          cerrarModalAdminLogin();
+          mostrarToast('Modo Administrador de pruebas locales activado (solo en este navegador).', 'warning');
+        } catch (err) {
+          mostrarToast(err.message, 'error');
+        }
+      });
+
+      // Modal Config
+      document.getElementById('btn-cerrar-config').addEventListener('click', cerrarModalConfig);
+      document.getElementById('btn-cancelar-config').addEventListener('click', cerrarModalConfig);
+      document.getElementById('form-config').addEventListener('submit', guardarConfig);
+      document.getElementById('btn-restaurar-demo').addEventListener('click', restaurarDemo);
+
+      // Modal Confirmar Eliminación
+      document.getElementById('btn-cancelar-confirmar').addEventListener('click', cerrarModalConfirmar);
+      document.getElementById('btn-confirmar-eliminar').addEventListener('click', confirmarEliminacion);
+
+      // Cerrar modales con Escape
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key !== 'Escape') return;
+        if (!document.getElementById('modal-confirmar').classList.contains('hidden')) {
+          cerrarModalConfirmar();
+        } else if (!document.getElementById('modal-reserva').classList.contains('hidden')) {
+          cerrarModalReserva();
+        } else if (!document.getElementById('modal-comprobante').classList.contains('hidden')) {
+          cerrarModalComprobante();
+        } else if (!document.getElementById('modal-detalle-lectura').classList.contains('hidden')) {
+          cerrarModalDetalleLectura();
+        } else if (!document.getElementById('modal-admin-login').classList.contains('hidden')) {
+          cerrarModalAdminLogin();
+        } else if (!document.getElementById('modal-config').classList.contains('hidden')) {
+          cerrarModalConfig();
+        }
+      });
+    }
+
+    // =========================================================
+    // ARRANQUE DE LA APLICACIÓN
+    // =========================================================
+    async function iniciarAplicacion() {
+      const fechaHash = leerFechaDesdeHash();
+      estadoApp.fechaSeleccionada = fechaHash || obtenerFechaHoyLocal();
+      actualizarHashFecha(estadoApp.fechaSeleccionada);
+
+      repoblarSelectoresDinamicos();
+      enlazarEventos();
+      renderizarTodo();
+
+      let configRecibida = false;
+      let reservasRecibidas = false;
+      let configDesdeDB = null;
+      let reservasDesdeDB = null;
+
+      const resultadoInit = await window.__persistencia.init({
+        onEstadoPersistencia: (tipo, texto) => {
+          actualizarEstadoPersistenciaUI(tipo, texto);
+        },
+        onAuthChange: (esAdmin, email) => {
+          estadoApp.esAdmin = Boolean(esAdmin);
+          estadoApp.adminEmail = email || '';
+          renderizarTodo();
+        },
+        onConfig: (cfg) => {
+          configRecibida = true;
+          configDesdeDB = cfg;
+          if (cfg) {
+            estadoApp.config = {
+              ...clonarObjeto(CONFIG_DEFAULT),
+              ...cfg,
+              emailjs: {
+                ...clonarObjeto(CONFIG_DEFAULT.emailjs),
+                ...(cfg.emailjs || {})
+              }
+            };
+          } else {
+            estadoApp.config = clonarObjeto(CONFIG_DEFAULT);
+          }
+          repoblarSelectoresDinamicos();
+          renderizarTodo();
+        },
+        onReservas: (lista) => {
+          reservasRecibidas = true;
+          reservasDesdeDB = lista;
+          if (Array.isArray(lista)) {
+            estadoApp.reservas = lista;
+            renderizarTodo();
+          }
+        }
+      });
+
+      // Primera inicialización local (IndexedDB vacío): sembrar CONFIG_DEFAULT + datos demo
+      // NUNCA se siembra ni sobrescribe desde modo público en la nube
+      if (resultadoInit.modo === 'local' && configRecibida && reservasRecibidas) {
+        if (configDesdeDB === null && reservasDesdeDB === null) {
+          estadoApp.config = clonarObjeto(CONFIG_DEFAULT);
+          estadoApp.reservas = crearDatosDemo();
+          await window.__persistencia.guardarInicialLocal(estadoApp.config, estadoApp.reservas);
+          repoblarSelectoresDinamicos();
+          renderizarTodo();
+        }
+      }
+    }
+
+    iniciarAplicacion();
+  </script>
+</body>
+</html>
